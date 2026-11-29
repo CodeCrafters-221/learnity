@@ -1,0 +1,83 @@
+/* Design system Learnity pour Tailwind CSS 4.
+ * À importer après `@import "tailwindcss";` dans la feuille globale de l'application. */
+@import "./tokens.css";
+@import "./tailwind-theme.css";
+
+/* Tailwind doit lire les classes utilisées par les composants du package. */
+@source "../components";
+
+/* Surligneur : un seul mot-clé par titre (brand book § 4). */
+@utility mark-surligneur {
+  background: linear-gradient(
+    transparent 55%,
+    var(--surligneur) 55%,
+    var(--surligneur) 92%,
+    transparent 92%
+  );
+  color: var(--on-surligneur);
+  padding-inline: 0.08em;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Pas de ligatures dans le code : un débutant doit voir « => » et « != », pas « ⇒ » et « ≠ »,
+   * sinon il cherche ces caractères sur son clavier. */
+  code,
+  pre,
+  kbd,
+  samp {
+    font-variant-ligatures: none;
+    font-feature-settings:
+      "liga" 0,
+      "calt" 0;
+  }
+
+  /* Focus clavier : toujours visible, toujours orange (AGENTS.md, accessibilité). */
+  :focus-visible {
+    outline: 3px solid var(--declic);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--surligneur);
+    color: var(--on-surligneur);
+  }
+
+  /* Contraste renforcé demandé par l'utilisateur : bordures décoratives au niveau des bordures de champs. */
+  @media (prefers-contrast: more) {
+    :root {
+      --line: var(--line-strong);
+      --ink-muted: var(--ink);
+    }
+  }
+
+  /* Mouvement réduit : pas de déplacement, seulement des fondus très courts. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-property: opacity, color, background-color, border-color !important;
+    }
+  }
+}

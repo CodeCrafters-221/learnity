@@ -14,3 +14,7 @@ docs/PRD.md
 docs/PLAN_V1.md
 docs/PROMPT_*.md
 docs/design/
+# Fichiers générés depuis docs/design/tokens.json (le test « tokens à jour » les compare octet par octet).
+packages/ui/src/styles/tokens.css
+packages/ui/src/styles/tailwind-theme.css
+packages/ui/src/tokens.generated.ts
