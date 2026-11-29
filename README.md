@@ -25,7 +25,7 @@ pnpm db:migrate       # appliquer les migrations
 pnpm db:seed          # données de démo
 ```
 
-Avant d'ouvrir une pull request : `pnpm typecheck && pnpm lint && pnpm test`.
+Une branche par tâche, créée depuis `develop`, et une pull request vers `develop` (jamais vers `main`, réservée aux versions stables). Avant de l'ouvrir : `pnpm typecheck && pnpm lint && pnpm test`.
 
 ## Documentation
 
