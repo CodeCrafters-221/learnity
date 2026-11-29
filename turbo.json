@@ -1,0 +1,57 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": [".env"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_*",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_*",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV"
+      ]
+    },
+    "typecheck": {},
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_*",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV",
+        "CI"
+      ]
+    },
+    "db:generate": {
+      "cache": false
+    },
+    "db:migrate": {
+      "cache": false
+    },
+    "db:seed": {
+      "cache": false
+    }
+  }
+}

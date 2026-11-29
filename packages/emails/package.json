@@ -1,0 +1,17 @@
+{
+  "name": "@learnity/emails",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@learnity/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,16 @@
+pnpm-lock.yaml
+**/.next/
+**/.turbo/
+**/dist/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/drizzle/
+Learnity-final-kit-complet/
+kit-logo/
+# Documents de référence copiés du kit : gardés à l'identique.
+AGENTS.md
+docs/PRD.md
+docs/PLAN_V1.md
+docs/PROMPT_*.md
+docs/design/
