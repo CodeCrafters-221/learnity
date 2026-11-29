@@ -1,0 +1,20 @@
+{
+  "name": "@learnity/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "db:generate": "node -e \"console.error('db:generate arrive avec le bloc base de données (Drizzle).'); process.exit(1)\"",
+    "db:migrate": "node -e \"console.error('db:migrate arrive avec le bloc base de données (Drizzle).'); process.exit(1)\"",
+    "db:seed": "node -e \"console.error('db:seed arrive avec le bloc base de données (Drizzle).'); process.exit(1)\""
+  },
+  "devDependencies": {
+    "@learnity/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "~6.0.3"
+  }
+}

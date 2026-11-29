@@ -1,0 +1,84 @@
+import { z } from "zod";
+
+// Schéma pur (sans effet de bord) pour pouvoir le tester ; la lecture de process.env est dans env.ts.
+// Toute nouvelle variable s'ajoute ici ET dans .env.example.
+
+// Distingue « absente » de « mal formée » dans le message d'erreur.
+function required(otherwise: string) {
+  return {
+    error: (issue: { input: unknown }) => (issue.input === undefined ? "Obligatoire." : otherwise),
+  };
+}
+
+const url = () => z.url(required("Doit être une URL."));
+
+const postgresUrl = url().refine((value) => /^postgres(ql)?:\/\//.test(value), {
+  message: "Doit commencer par postgres:// ou postgresql://.",
+});
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    // Fourni par Vercel : distingue la production des déploiements de preview.
+    VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
+
+    DATABASE_URL: postgresUrl,
+
+    BETTER_AUTH_SECRET: z
+      .string(required("Doit être un texte."))
+      .min(32, { message: "Au moins 32 caractères (openssl rand -base64 32)." }),
+    BETTER_AUTH_URL: url(),
+
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+    EMAIL_TRANSPORT: z.enum(["console", "resend"]).default("console"),
+    EMAIL_FROM: z.string().min(3).default("Learnity <no-reply@localhost>"),
+    RESEND_API_KEY: z.string().startsWith("re_").optional(),
+
+    NEXT_PUBLIC_APP_URL: url(),
+  })
+  .superRefine((env, ctx) => {
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_CLIENT_SECRET"],
+        message: "GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET vont ensemble.",
+      });
+    }
+    if (env.EMAIL_TRANSPORT === "resend" && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: "Obligatoire quand EMAIL_TRANSPORT=resend.",
+      });
+    }
+    // En production, un e-mail de vérification qui part dans la console serait perdu.
+    if (env.VERCEL_ENV === "production" && env.EMAIL_TRANSPORT !== "resend") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_TRANSPORT"],
+        message: "Doit valoir resend en production.",
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Valide un objet de variables et lève une erreur lisible qui liste toutes les variables fautives. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  // Une variable vide dans .env (« FOO= ») doit compter comme absente.
+  const cleaned = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value !== ""),
+  );
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    const lines = result.error.issues.map(
+      (issue) => `  - ${issue.path.join(".")} : ${issue.message}`,
+    );
+    throw new Error(
+      `Variables d'environnement invalides (voir .env.example) :\n${lines.join("\n")}`,
+    );
+  }
+  return result.data;
+}
