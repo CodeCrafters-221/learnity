@@ -15,7 +15,10 @@
         "EMAIL_*",
         "RESEND_API_KEY",
         "NEXT_PUBLIC_*",
-        "VERCEL_ENV"
+        "VERCEL_ENV",
+        "VERCEL_URL",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL"
       ]
     },
     "dev": {
@@ -29,7 +32,8 @@
         "EMAIL_*",
         "RESEND_API_KEY",
         "NEXT_PUBLIC_*",
-        "VERCEL_ENV"
+        "VERCEL_ENV",
+        "EMAIL_OUTBOX_DIR"
       ]
     },
     "typecheck": {},
@@ -44,20 +48,45 @@
         "RESEND_API_KEY",
         "NEXT_PUBLIC_*",
         "VERCEL_ENV",
-        "CI"
+        "CI",
+        "EMAIL_OUTBOX_DIR"
       ]
     },
     "db:generate": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "VERCEL_ENV",
+        "SEED_DEMO_PASSWORD"
+      ]
     },
     "db:migrate": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "VERCEL_ENV",
+        "SEED_DEMO_PASSWORD"
+      ]
     },
     "db:seed": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "VERCEL_ENV",
+        "SEED_DEMO_PASSWORD"
+      ]
+    },
+    "db:reset-rate-limits": {
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "VERCEL_ENV",
+        "SEED_DEMO_PASSWORD"
+      ]
     }
   }
 }
