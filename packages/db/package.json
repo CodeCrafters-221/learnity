@@ -8,13 +8,20 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "db:generate": "node -e \"console.error('db:generate arrive avec le bloc base de données (Drizzle).'); process.exit(1)\"",
-    "db:migrate": "node -e \"console.error('db:migrate arrive avec le bloc base de données (Drizzle).'); process.exit(1)\"",
-    "db:seed": "node -e \"console.error('db:seed arrive avec le bloc base de données (Drizzle).'); process.exit(1)\""
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node src/seed.ts",
+    "db:studio": "drizzle-kit studio"
   },
   "devDependencies": {
     "@learnity/config": "workspace:*",
     "@types/node": "^24.19.4",
+    "drizzle-kit": "^0.31.11",
     "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.1.1",
+    "zod": "^4.6.7"
   }
 }

@@ -7,6 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const TS_FILES = ["**/*.{ts,tsx,mts,cts}"];
+const JS_FILES = ["**/*.{js,mjs,cjs}"];
 
 // Frontières d'architecture (AGENTS.md, règles 1 à 3) : app → core → db, à sens unique.
 const DB_IMPORTS = {
@@ -69,6 +70,8 @@ export const base = [
     ],
   },
   js.configs.recommended,
+  // Fichiers de configuration et utilitaires en JavaScript (packages/config) : exécutés par Node.
+  { files: JS_FILES, languageOptions: { globals: { ...globals.node } } },
   ...tseslint.configs.strict,
   {
     files: TS_FILES,
