@@ -1,0 +1,82 @@
+/* Learnity — composants de base. Dépend de tokens.css (variables générées depuis tokens.json). */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
+
+.lr-root { font-family: var(--font-sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+
+/* ---------- Button ---------- */
+.lr-btn {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 600 15px/20px var(--font-sans);
+  padding: var(--space-3) 20px; border-radius: var(--radius-md);
+  border: 1.5px solid transparent; cursor: pointer;
+  transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease;
+  text-decoration: none; white-space: nowrap;
+}
+.lr-btn:focus-visible { outline: 3px solid var(--declic); outline-offset: 2px; }
+.lr-btn--primary { background: var(--ink); color: var(--on-ink); }
+.lr-btn--primary:hover { opacity: .9; }
+.lr-btn--declic { background: var(--declic); color: var(--on-declic); border-color: var(--on-declic); box-shadow: var(--shadow-press); }
+.lr-btn--declic:active { transform: translateY(3px); box-shadow: none; }
+.lr-btn--secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.lr-btn--secondary:hover { background: var(--surface-sunken); }
+.lr-btn--ghost { background: transparent; color: var(--ink); }
+.lr-btn--ghost:hover { background: var(--surface-sunken); }
+.lr-btn--sm { padding: var(--space-2) 14px; font-size: 14px; border-radius: var(--radius-sm); }
+
+/* ---------- Badge ---------- */
+.lr-badge {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  font: 600 12px/16px var(--font-sans); letter-spacing: 1px; text-transform: uppercase;
+  padding: 4px var(--space-2); border-radius: var(--radius-sm);
+}
+.lr-badge--declic { background: var(--declic-soft); color: var(--on-declic-soft); }
+.lr-badge--ink { background: var(--ink); color: var(--on-ink); }
+.lr-badge--outline { border: 1px solid var(--line-strong); color: var(--ink); }
+.lr-badge--success { background: var(--success-soft); color: var(--success); }
+.lr-chip {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 500 14px/20px var(--font-sans); padding: 6px 14px;
+  border-radius: var(--radius-pill); border: 1px solid var(--line-strong); color: var(--ink); background: var(--surface);
+}
+.lr-chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+/* ---------- Surligneur (mot-clé dans un titre) ---------- */
+.lr-mark { background: linear-gradient(transparent 55%, var(--surligneur) 55%, var(--surligneur) 92%, transparent 92%); color: inherit; padding: 0 .08em; }
+.lr-dot { display: inline-block; width: .32em; height: .32em; border-radius: 50%; background: var(--declic); vertical-align: .1em; margin-left: .04em; }
+
+/* ---------- Course card ---------- */
+.lr-card {
+  display: flex; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden;
+  transition: box-shadow .2s ease, transform .2s ease; width: 300px;
+}
+.lr-card:hover { box-shadow: var(--shadow-card); transform: translateY(-2px); }
+.lr-card__cover { height: 132px; position: relative; display: flex; align-items: flex-end; padding: var(--space-4); }
+.lr-card__body { padding: var(--space-4) var(--space-6) var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
+.lr-card__title { font: 600 20px/26px var(--font-display); letter-spacing: -0.25px; margin: 0; color: var(--ink); }
+.lr-card__meta { font: 400 14px/20px var(--font-sans); color: var(--ink-muted); margin: 0; }
+.lr-card__foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); }
+
+/* ---------- Progress ---------- */
+.lr-progress { height: 8px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+.lr-progress > span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--declic); }
+
+/* ---------- Quiz ---------- */
+.lr-quiz { display: flex; flex-direction: column; gap: var(--space-3); max-width: 560px; }
+.lr-quiz__head { display: flex; justify-content: space-between; font: 500 14px/22px var(--font-mono); color: var(--ink-muted); }
+.lr-quiz__q { font: 600 22px/28px var(--font-display); letter-spacing: -0.25px; margin: var(--space-2) 0; color: var(--ink); }
+.lr-option {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left;
+  font: 500 16px/24px var(--font-sans); color: var(--ink);
+  background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); cursor: pointer;
+}
+.lr-option:hover { background: var(--surface-sunken); }
+.lr-option__key { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-sm); border: 1.5px solid var(--line-strong); font: 600 13px/1 var(--font-mono); }
+.lr-option__state { margin-left: auto; font: 600 14px/20px var(--font-sans); display: inline-flex; align-items: center; gap: var(--space-1); }
+.lr-option[data-state="selected"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.lr-option[data-state="selected"] .lr-option__key { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.lr-option[data-state="correct"] { background: var(--success-soft); border-color: var(--success); }
+.lr-option[data-state="correct"] .lr-option__key, .lr-option[data-state="correct"] .lr-option__state { color: var(--success); border-color: var(--success); }
+.lr-option[data-state="wrong"] { background: var(--error-soft); border-color: var(--error); }
+.lr-option[data-state="wrong"] .lr-option__key, .lr-option[data-state="wrong"] .lr-option__state { color: var(--error); border-color: var(--error); }

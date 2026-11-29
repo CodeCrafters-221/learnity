@@ -1,0 +1,40 @@
+# Dépendances et builds
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Tests
+playwright-report/
+test-results/
+blob-report/
+
+# Environnement et secrets (seul .env.example est versionné)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Kit de design et maquette : sources de travail locales, pas dans le dépôt.
+# Les fichiers utiles au code sont copiés dans docs/design/.
+Learnity-final-kit-complet/
+kit-logo/
+*.zip
+Learnity — Maquette*.pdf
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
