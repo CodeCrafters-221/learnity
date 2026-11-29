@@ -134,9 +134,11 @@ Gabarit d'un module `core` : `schemas.ts` · `service.ts` · `repository.ts` · 
 - Pas de test qui appelle un vrai prestataire de paiement ou d'e-mail.
 
 ## Git et PR
+- `develop` = branche d'intégration : toute branche de tâche part de `develop` et y revient par PR (base `develop`, jamais `main`).
+- `main` = version stable : elle ne reçoit que des PR `develop` → `main` décidées par l'équipe (release). Ne jamais pousser ni ouvrir de PR de tâche sur `main`.
 - Une branche par tâche : `feat/PAY-04-webhook`, `fix/LRN-01-signed-url`.
 - Commits conventionnels en anglais : `feat(billing): handle duplicate webhook (PAY-04)`.
-- PR petite et relue par un humain ; CI verte obligatoire avant merge. Ne jamais pousser sur `main` directement.
+- PR petite et relue par un humain ; CI verte obligatoire avant merge. Pas de PR empilée sur une autre branche de tâche : attendre le merge dans `develop`, puis repartir de `develop`.
 - Ne jamais commiter `.env`, clés, dumps de base ou données réelles d'apprenants.
 
 ## Façon de travailler (agent)
