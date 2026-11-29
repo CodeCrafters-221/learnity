@@ -4,6 +4,7 @@ import {
   AlertTitle,
   Badge,
   Button,
+  buttonVariants,
   Card,
   CardContent,
   CardDescription,
@@ -147,9 +148,9 @@ export default function DesignSystemPage() {
           <Button variant="secondary">{demo.buttons.secondary}</Button>
           <Button variant="ghost">{demo.buttons.ghost}</Button>
           <Button disabled>{demo.buttons.disabled}</Button>
-          <Button asChild variant="secondary">
-            <a href="#boutons">{demo.buttons.link}</a>
-          </Button>
+          <a href="#boutons" className={buttonVariants({ variant: "secondary" })}>
+            {demo.buttons.link}
+          </a>
           <Button size="sm">{demo.buttons.small}</Button>
           <Button size="lg">{demo.buttons.large}</Button>
         </div>

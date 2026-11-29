@@ -1,4 +1,3 @@
-import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
@@ -40,23 +39,15 @@ export const buttonVariants = cva(
   },
 );
 
-export type ButtonProps = ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    /** Rend l'enfant (ex. un lien `<a>`) avec le style du bouton, sans `<button>` imbriqué. */
-    asChild?: boolean;
-  };
+export type ButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonVariants>;
 
-export function Button({
-  className,
-  variant,
-  size,
-  block,
-  asChild = false,
-  ...props
-}: ButtonProps) {
-  const Component = asChild ? Slot : "button";
+/**
+ * Bouton d'action. Pour un lien qui doit ressembler à un bouton, ne pas imbriquer :
+ * `<a href="…" className={buttonVariants({ variant: "secondary" })}>…</a>` (ou `<Link>`).
+ */
+export function Button({ className, variant, size, block, ...props }: ButtonProps) {
   return (
-    <Component
+    <button
       data-slot="button"
       className={cn(buttonVariants({ variant, size, block }), className)}
       {...props}

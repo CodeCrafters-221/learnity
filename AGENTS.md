@@ -118,7 +118,9 @@ Gabarit d'un module `core` : `schemas.ts` · `service.ts` · `repository.ts` · 
 - L'orange `declic` est un **aplat** : jamais pour du texte sur fond clair ; texte sur orange = encre, jamais blanc. Pour un texte orange, utiliser `declic-text` #C2410C.
 - Polices : Bricolage Grotesque (titres), Inter (interface et leçons), JetBrains Mono (chiffres, compteurs, code), via `next/font`.
 - Rayons : 8 badges, 12 boutons, 16 cartes, 24 blocs, pill pour filtres et barres. Grille de 4 px.
-- Boutons : primaire encre ; `declic` (orange + ombre tampon) réservé aux actions d'apprentissage (lancer/valider un quiz, leçon suivante).
+- Boutons : primaire encre ; `declic` (orange + ombre tampon) réservé aux actions d'apprentissage (lancer/valider un quiz, leçon suivante) et au bouton de l'offre mise en avant sur fond encre, une seule par grille de tarifs. Les autres cartes d'offre n'utilisent jamais `declic` : bouton encre (secondaire pour l'offre gratuite, comme la maquette).
+- Listes simples (niveau, semestre, filière, objectif) : `<select>` natif stylé (`Select` de `packages/ui`). Composant Radix seulement si une recherche ou des options riches sont nécessaires. Radix n'est utilisé aujourd'hui que pour `Tabs`.
+- Lien qui a l'air d'un bouton : `<a className={buttonVariants(...)}>` (ou `<Link>`), jamais un `<button>` dans un `<a>`.
 - Icônes Lucide, trait 2 px. Pas d'emoji dans l'interface. Pas de dégradés décoratifs.
 - Accessibilité AA : contraste ≥ 4,5:1, cibles ≥ 44 px, vrais `<button>`/`<a>`, focus visible orange, états correct/incorrect jamais par la couleur seule (icône + texte).
 - Mobile d'abord : chaque page doit fonctionner à 390 px. Barre mobile : Accueil · Formations · Renforcement · Mes cours · Profil.
