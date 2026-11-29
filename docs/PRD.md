@@ -306,7 +306,7 @@ Formateurs externes et partage de revenus (V2/V3, non décidé), application mob
 - Promesse définitive (proposition : « Le déclic qui lance ta carrière tech. »).
 - Liste des premiers cours web et mobile au lancement.
 - Choix de l'agrégateur de paiement (après développement).
-- Base et auth : Supabase ou Postgres + Better Auth (sprint 0).
+- ~~Base et auth : Supabase ou Postgres + Better Auth (sprint 0).~~ Tranché le 29/11/2026 : Better Auth + Drizzle sur Neon (`docs/adr/0001-authentification.md`).
 - Hébergeur vidéo : Bunny Stream ou Mux (test 3G avant sprint 1).
 - Grille de prix des achats à vie.
 - Textes juridiques (CGU, confidentialité) à faire relire.

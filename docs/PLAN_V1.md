@@ -320,7 +320,7 @@ Une stack 100 % TypeScript, choisie pour qu'une équipe de 4 qui maîtrise les b
 | Validation | Zod | Un seul schéma valide formulaires, Server Actions, webhooks et variables d'environnement |
 | Base de données | PostgreSQL | Relations fortes (cours, progression, paiements), transactions pour les paiements ; compatible Supabase, Neon ou un VPS |
 | ORM | Drizzle ORM + drizzle-kit (migrations) | Typé, proche du SQL, léger ; fonctionne sur n'importe quel Postgres, Supabase compris |
-| Auth | Better Auth (ou Supabase Auth si Supabase est retenu) | Sessions côté serveur, Google, vérification e-mail, rôles ; données dans votre base |
+| Auth | Better Auth + adaptateur Drizzle (décidé au sprint 0, `docs/adr/0001-authentification.md`) | Sessions côté serveur, Google, vérification e-mail, rôles ; données dans votre base |
 | Vidéo | Bunny Stream (ou Mux) | Streaming adaptatif HLS pour les connexions mobiles lentes, URLs signées contre le partage de liens |
 | Fichiers | Stockage S3 compatible (Cloudflare R2) | PDF et images servis par URL signée à durée courte |
 | Leçons texte | Contenu riche stocké en JSON, éditeur Tiptap dans l'admin | Format OpenClassrooms : titres, code, formules, images, encadrés |
@@ -671,7 +671,7 @@ Validées par l'équipe le 16 novembre 2026.
 | Prix Premium (20/11) | Formations seules : 3 500 FCFA par mois, 29 000 FCFA par an (grille initiale conservée) |
 | Prix d'un cours à l'unité | Fixé cours par cours selon le contenu et le nombre d'heures, saisi par l'admin à la création (`Course.lifetimePrice`) |
 | Agrégateur de paiement | Choisi après le développement de la plateforme ; le paiement réel s'intègre en dernier |
-| Base et auth | L'architecture reste compatible Supabase ou Postgres + Better Auth, choix au sprint 0 |
+| Base et auth (29/11) | Better Auth + Drizzle sur PostgreSQL Neon (branche par développeur et par preview). Voir `docs/adr/0001-authentification.md` |
 | Hébergeur vidéo | Bunny Stream ou Mux, choix après un test de lecture en 3G avant le sprint 1 |
 | Connexion par téléphone | Pas en V1, prévue plus tard |
 
