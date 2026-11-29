@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
-import { requireAdmin } from "@/lib/auth/admin-guard";
+import { requireAdmin } from "@/lib/session";
 
-// Back-office : réservé au rôle admin, vérifié côté serveur avant tout rendu.
+// Back-office : réservé au rôle admin, vérifié côté serveur avant tout rendu (ADM-01).
+// Chaque Server Action d'administration appellera aussi requireAdmin().
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
   return (

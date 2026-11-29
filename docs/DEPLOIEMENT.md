@@ -76,3 +76,30 @@ Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle (AG
 - Installer l'intégration **Neon** depuis le Marketplace Vercel et la relier au projet Learnity. Elle crée une branche `preview/<branche-git>` à chaque déploiement de preview et y injecte `DATABASE_URL` et `DATABASE_URL_UNPOOLED`.
 - Les migrations de la preview s'appliquent pendant le build (`pnpm db:migrate`), avant `next build`.
 - La production n'est migrée qu'après le merge `develop` → `main`, jamais depuis une preview.
+
+## Comptes de démo et tests de bout en bout
+
+`pnpm db:seed` crée aussi deux comptes de démo sur ta branche (jamais en production) :
+
+| Compte                   | Rôle     | Profil                |
+| ------------------------ | -------- | --------------------- |
+| `admin@learnity.test`    | admin    | —                     |
+| `etudiant@learnity.test` | étudiant | UNCHK › IDA › L3 › S5 |
+
+Mot de passe : `DEFAULT_DEMO_PASSWORD` dans `packages/db/src/seed-data.ts`, ou la variable `SEED_DEMO_PASSWORD` si tu la définis dans `.env.local`. Le domaine `.test` est réservé : aucun e-mail ne peut y partir.
+
+`pnpm test:e2e` tourne contre ta branche Neon de `.env.local`. Avant les tests, Playwright :
+
+1. rejoue le seed (comptes de démo remis à leur mot de passe d'origine) ;
+2. vide les compteurs de limitation de débit (`pnpm --filter @learnity/db db:reset-rate-limits`) ;
+3. démarre un serveur neuf sur le port 3100 avec `EMAIL_TRANSPORT=outbox` : les e-mails sont écrits dans `apps/web/e2e/.outbox/`, où les tests lisent les liens de vérification et de réinitialisation. Aucun e-mail n'est envoyé.
+
+Chaque test se présente avec sa propre IP (`x-real-ip`), pour que la limitation de débit ne bloque pas un test à cause d'un autre. Sur Vercel, cet en-tête est réécrit par la plateforme : un visiteur ne peut pas s'en servir pour contourner la limite.
+
+Les inscriptions des tests restent sur ta branche (adresses `…@learnity.test`). Pour repartir de zéro : **Reset from parent**, puis `pnpm db:migrate && pnpm db:seed`.
+
+## Connexion Google (facultative en local)
+
+1. Console Google Cloud › APIs et services › Identifiants › **ID client OAuth** (application Web).
+2. URI de redirection autorisée : `<BETTER_AUTH_URL>/api/auth/callback/google` (ex. `http://localhost:3000/api/auth/callback/google`).
+3. Copier l'ID et le secret dans `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` (`.env.local`). Le bouton « Continuer avec Google » n'apparaît que si les deux sont définis.

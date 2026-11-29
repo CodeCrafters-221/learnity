@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seedDemoUnit, seedSemesters, seedUniversity } from "./seed-data.ts";
+import { seedDemoAccounts, seedDemoUnit, seedSemesters, seedUniversity } from "./seed-data.ts";
 
 describe("REN-01 academic seed data", () => {
   it("creates S1 to S6 for the program", () => {
@@ -29,5 +29,13 @@ describe("REN-01 academic seed data", () => {
 
   it("makes UNCHK the default university", () => {
     expect(seedUniversity).toMatchObject({ shortName: "UNCHK", isDefault: true });
+  });
+});
+
+describe("AUTH-01 demo accounts", () => {
+  it("seeds one admin and one UNCHK student in L3 · S5, on the reserved .test domain", () => {
+    expect(seedDemoAccounts.map((a) => a.role).sort()).toEqual(["admin", "student"]);
+    expect(seedDemoAccounts.find((a) => a.role === "student")?.studentSemester).toBe(5);
+    expect(seedDemoAccounts.every((a) => a.email.endsWith(".test"))).toBe(true);
   });
 });

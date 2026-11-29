@@ -5,9 +5,8 @@ import type { ReactNode } from "react";
 import { routes } from "@/lib/routes";
 import { fr } from "@/messages/fr";
 
-// Écrans d'authentification : sobres, sans la navigation complète. Le bloc auth y posera
-// les formulaires de la maquette « Inscription et connexion ».
-export default function AuthLayout({ children }: { children: ReactNode }) {
+// Écran « Mot de passe et vérification e-mail » de la maquette : en-tête et carte centrée.
+export default function CardLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line px-4 py-3 md:px-6 md:py-4">
@@ -15,8 +14,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Logo title={null} className="h-8" />
         </Link>
       </header>
-      <main id="contenu" className="mx-auto w-full max-w-[560px] flex-1 px-4 md:px-6">
-        {children}
+      <main id="contenu" className="flex flex-1 justify-center px-4 py-10 md:py-20">
+        <div className="flex w-full max-w-[480px] flex-col gap-5 self-start rounded-xl border border-line bg-surface p-6 md:p-8">
+          {children}
+        </div>
       </main>
     </div>
   );

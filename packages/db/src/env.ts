@@ -20,6 +20,8 @@ const schema = z.object({
       "Doit être l'URL directe (sans -pooler).",
     ),
   VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
+  // Mot de passe des comptes de démo du seed (facultatif, voir seed-data.ts).
+  SEED_DEMO_PASSWORD: z.string().min(8, "8 caractères minimum.").optional(),
 });
 
 export function readDbScriptEnv() {

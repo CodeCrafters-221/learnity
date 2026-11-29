@@ -33,3 +33,26 @@ export const seedDemoUnit = {
   academicYear: ACADEMIC_YEAR,
   position: 0,
 };
+
+// Comptes de démonstration, pour les branches Neon de dev et de preview uniquement (le seed
+// refuse la production). Domaine .test : réservé, aucun e-mail ne peut y partir.
+// Mot de passe commun : SEED_DEMO_PASSWORD s'il est défini, sinon celui-ci.
+export const DEFAULT_DEMO_PASSWORD = "learnity-demo-2026";
+
+export const seedDemoAccounts = [
+  {
+    email: "admin@learnity.test",
+    name: "Admin Démo",
+    role: "admin",
+    goal: null,
+    studentSemester: null,
+  },
+  {
+    email: "etudiant@learnity.test",
+    name: "Étudiant Démo",
+    role: "student",
+    goal: "studies",
+    // Profil académique : UNCHK › IDA › L3 › S5.
+    studentSemester: 5,
+  },
+] as const;

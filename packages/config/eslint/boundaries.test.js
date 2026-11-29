@@ -14,7 +14,8 @@ async function restrictedImports(filePath, code) {
   return result.messages.filter((m) => m.ruleId === "no-restricted-imports");
 }
 
-describe("NFR-09 architecture boundaries", () => {
+// Le premier lintText charge toute la configuration ESLint (plugins Next, React, TypeScript) : lent.
+describe("NFR-09 architecture boundaries", { timeout: 30_000 }, () => {
   it("forbids apps/web from importing packages/db", async () => {
     const errors = await restrictedImports(
       "apps/web/src/app/page.tsx",

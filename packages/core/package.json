@@ -13,5 +13,10 @@
     "@learnity/config": "workspace:*",
     "@types/node": "^24.19.4",
     "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "@learnity/db": "workspace:*",
+    "better-auth": "^1.7.29",
+    "zod": "^4.6.7"
   }
 }
