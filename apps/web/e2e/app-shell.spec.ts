@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { demo, signIn, useFreshIp } from "./fixtures";
+
 const isMobile = (projectName: string) => projectName === "mobile-390";
 
 const publicPages = [
@@ -14,7 +16,6 @@ const publicPages = [
   "/cgu",
   "/confidentialite",
 ];
-const authPages = ["/connexion", "/inscription"];
 const learnerPages = ["/tableau-de-bord", "/mes-cours", "/profil", "/renforcement/mon-semestre"];
 
 async function expectAccessibleAndContained(page: Page) {
@@ -30,15 +31,35 @@ async function expectAccessibleAndContained(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test.describe("WEB-04 placeholder pages", () => {
-  for (const path of [...publicPages, ...authPages, ...learnerPages]) {
+async function expectPlaceholder(page: Page, path: string) {
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(/Learnity/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Bientôt", { exact: true })).toBeVisible();
+  await expectAccessibleAndContained(page);
+}
+
+test.beforeEach(async ({ page }) => {
+  await useFreshIp(page);
+});
+
+test.describe("WEB-04 public placeholder pages", () => {
+  for (const path of publicPages) {
     test(`${path} answers with a titled, accessible page`, async ({ page }) => {
-      const response = await page.goto(path);
-      expect(response?.status()).toBe(200);
-      await expect(page).toHaveTitle(/Learnity/);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByText("Bientôt", { exact: true })).toBeVisible();
-      await expectAccessibleAndContained(page);
+      await expectPlaceholder(page, path);
+    });
+  }
+});
+
+test.describe("WEB-04 learner placeholder pages (signed in)", () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, demo.student.email);
+  });
+
+  for (const path of learnerPages) {
+    test(`${path} answers with a titled, accessible page`, async ({ page }) => {
+      await expectPlaceholder(page, path);
     });
   }
 
@@ -110,6 +131,10 @@ test.describe("WEB-04 public navigation", () => {
 });
 
 test.describe("WEB-04 learner navigation", () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, demo.student.email);
+  });
+
   test("uses a sidebar on desktop and a bottom bar on mobile", async ({ page }, testInfo) => {
     await page.goto("/mes-cours");
     const sidebar = page.getByRole("navigation", { name: "Espace apprenant" });
@@ -144,14 +169,6 @@ test.describe("WEB-04 learner navigation", () => {
       .getByRole("navigation", { name: "Navigation", exact: true })
       .boundingBox();
     expect(introBox && barBox && introBox.y + introBox.height <= barBox.y).toBe(true);
-  });
-});
-
-test.describe("ADM-01 admin area", () => {
-  test("is closed (404) until authentication exists", async ({ page }) => {
-    const response = await page.goto("/admin");
-    expect(response?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
   });
 });
 

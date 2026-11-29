@@ -12,6 +12,9 @@ export const routes = {
   privacy: "/confidentialite",
   signIn: "/connexion",
   signUp: "/inscription",
+  forgotPassword: "/mot-de-passe-oublie",
+  resetPassword: "/reinitialiser-mot-de-passe",
+  verifyEmail: "/verifier-email",
   dashboard: "/tableau-de-bord",
   courses: "/mes-cours",
   profile: "/profil",
@@ -22,4 +25,20 @@ export const routes = {
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === routes.home) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Adresse de retour après connexion, venue de l'URL (?redirection=…). On n'accepte qu'un chemin
+ * interne : « //exemple.com » ou « https://… » renverraient le visiteur sur un autre site.
+ */
+export function safeRedirect(value: unknown, fallback: string = routes.dashboard): string {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.startsWith("/\\")
+  ) {
+    return fallback;
+  }
+  return value;
 }

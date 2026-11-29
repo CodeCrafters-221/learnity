@@ -35,7 +35,10 @@ export const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 
-    EMAIL_TRANSPORT: z.enum(["console", "resend"]).default("console"),
+    // console : affichés dans le terminal ; outbox : écrits en JSON dans EMAIL_OUTBOX_DIR (tests e2e) ;
+    // resend : envoi réel (production).
+    EMAIL_TRANSPORT: z.enum(["console", "outbox", "resend"]).default("console"),
+    EMAIL_OUTBOX_DIR: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(3).default("Learnity <no-reply@localhost>"),
     RESEND_API_KEY: z.string().startsWith("re_").optional(),
 
@@ -54,6 +57,13 @@ export const envSchema = z
         code: "custom",
         path: ["RESEND_API_KEY"],
         message: "Obligatoire quand EMAIL_TRANSPORT=resend.",
+      });
+    }
+    if (env.EMAIL_TRANSPORT === "outbox" && !env.EMAIL_OUTBOX_DIR) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_OUTBOX_DIR"],
+        message: "Obligatoire quand EMAIL_TRANSPORT=outbox.",
       });
     }
     // En production, un e-mail de vérification qui part dans la console serait perdu.

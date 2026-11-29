@@ -41,3 +41,6 @@ Thumbs.db
 
 # Réglages locaux de Claude Code (aperçu navigateur) : propres à chaque poste.
 .claude/
+
+# Boîte d'e-mails des tests e2e (transport « outbox »).
+apps/web/e2e/.outbox/

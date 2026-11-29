@@ -30,6 +30,15 @@ export default defineConfig({
       },
       {
         test: {
+          name: "emails",
+          root: "packages/emails",
+          include: ["src/**/*.test.{ts,tsx}"],
+          environment: "node",
+        },
+        esbuild: { jsx: "automatic" },
+      },
+      {
+        test: {
           name: "db",
           root: "packages/db",
           include: ["src/**/*.test.ts"],

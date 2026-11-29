@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 
 import { LearnerSidebar, LearnerTabBar } from "@/components/learner-nav";
+import { requireUser } from "@/lib/session";
 
 // Espace apprenant : barre latérale sur ordinateur, barre du bas sur mobile.
-// La vérification de session (rediriger un visiteur vers /connexion) arrive avec le bloc auth.
-export default function LearnerLayout({ children }: { children: ReactNode }) {
+// Réservé aux comptes connectés : un visiteur est envoyé vers /connexion.
+export default async function LearnerLayout({ children }: { children: ReactNode }) {
+  await requireUser();
   return (
     <div className="flex min-h-dvh">
       <LearnerSidebar />
