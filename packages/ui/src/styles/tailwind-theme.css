@@ -1,0 +1,92 @@
+/* Fichier généré par packages/ui/scripts/generate-tokens.ts depuis docs/design/tokens.json.
+ * Ne pas modifier à la main : modifier tokens.json puis lancer `pnpm --filter @learnity/ui tokens`. */
+
+@theme inline {
+  /* Palette Tailwind par défaut désactivée : seules les couleurs de la charte existent. */
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-ink: var(--on-ink);
+  --color-declic: var(--declic);
+  --color-on-declic: var(--on-declic);
+  --color-declic-text: var(--declic-text);
+  --color-declic-soft: var(--declic-soft);
+  --color-on-declic-soft: var(--on-declic-soft);
+  --color-surligneur: var(--surligneur);
+  --color-on-surligneur: var(--on-surligneur);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-warning: var(--warning);
+  --color-inverse-fg: var(--inverse-fg);
+  --color-inverse-muted: var(--inverse-muted);
+  --color-inverse-line: var(--inverse-line);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-accent: var(--inverse-accent);
+}
+
+/* Valeurs directes : Tailwind les expose en variables (--radius-md…) et les utilitaires y renvoient. */
+@theme {
+  --font-*: initial;
+  --font-display: var(--font-display-next, "Bricolage Grotesque"), "Inter", system-ui, sans-serif;
+  --font-sans: var(--font-sans-next, "Inter"), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono-next, "JetBrains Mono"), ui-monospace, "SFMono-Regular", monospace;
+  /* Grille de 4 px : 1 unité Tailwind = 0,25 rem = 4 px (space-1 = p-1, space-6 = p-6…). */
+  --spacing: 0.25rem;
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px rgba(21,19,15,0.06), 0 8px 24px rgba(21,19,15,0.06);
+  --shadow-press: 0 3px 0 0 #15130F;
+  /* Styles de texte (tailles en rem pour respecter le réglage de taille du navigateur) */
+  --text-*: initial;
+  --text-display-xl: 4.5rem;
+  --text-display-xl--line-height: 4.5rem;
+  --text-display-xl--font-weight: 700;
+  --text-display-xl--letter-spacing: -2.5px;
+  --text-display-l: 3.5rem;
+  --text-display-l--line-height: 3.75rem;
+  --text-display-l--font-weight: 700;
+  --text-display-l--letter-spacing: -1.5px;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 2.75rem;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -1px;
+  --text-h2: 2rem;
+  --text-h2--line-height: 2.375rem;
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.5px;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.75rem;
+  --text-h3--font-weight: 600;
+  --text-h3--letter-spacing: -0.25px;
+  --text-body-l: 1.125rem;
+  --text-body-l--line-height: 1.75rem;
+  --text-body-l--font-weight: 400;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--font-weight: 400;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 600;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-small--font-weight: 400;
+  --text-overline: 0.75rem;
+  --text-overline--line-height: 1rem;
+  --text-overline--font-weight: 600;
+  --text-overline--letter-spacing: 1px;
+  --text-mono: 0.875rem;
+  --text-mono--line-height: 1.375rem;
+  --text-mono--font-weight: 500;
+}

@@ -1,0 +1,69 @@
+/* Fichier généré par packages/ui/scripts/generate-tokens.ts depuis docs/design/tokens.json.
+ * Ne pas modifier à la main : modifier tokens.json puis lancer `pnpm --filter @learnity/ui tokens`. */
+
+:root {
+  /* Couleurs (thème clair) */
+  --bg: #FAF8F3;
+  --surface: #FFFFFF;
+  --surface-sunken: #F1EEE6;
+  --line: #E4DFD4;
+  --line-strong: #8A8377;
+  --ink: #15130F;
+  --ink-muted: #6B655B;
+  --on-ink: #FAF8F3;
+  --declic: #FF5B1F;
+  --on-declic: #15130F;
+  --declic-text: #C2410C;
+  --declic-soft: #FFE8DC;
+  --on-declic-soft: #9A3412;
+  --surligneur: #FFE36E;
+  --on-surligneur: #15130F;
+  --success: #15803D;
+  --success-soft: #DCFCE7;
+  --error: #B91C1C;
+  --error-soft: #FEE2E2;
+  --warning: #B45309;
+  /* Surfaces inversées (fond encre) : valeurs du thème sombre */
+  --inverse-fg: #F5F2EA;
+  --inverse-muted: #A39D92;
+  --inverse-line: #2E2B26;
+  --inverse-surface: #1C1A17;
+  --inverse-accent: #FF8A5C;
+  /* Espacements (grille de 4 px), pour le CSS écrit à la main */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  /* Polices, rayons, ombres et styles de texte : dans tailwind-theme.css (@theme). */
+}
+
+/* Thème sombre : généré pour plus tard, aucune bascule ni interface en V1. */
+[data-theme="dark"] {
+  --bg: #121110;
+  --surface: #1C1A17;
+  --surface-sunken: #0C0B0A;
+  --line: #2E2B26;
+  --line-strong: #6E685E;
+  --ink: #F5F2EA;
+  --ink-muted: #A39D92;
+  --on-ink: #15130F;
+  --declic: #FF6A33;
+  --on-declic: #15130F;
+  --declic-text: #FF6A33;
+  --declic-soft: #3A1D10;
+  --on-declic-soft: #FF8A5C;
+  --surligneur: #FFE36E;
+  --on-surligneur: #15130F;
+  --success: #4ADE80;
+  --success-soft: #0F2A1A;
+  --error: #F87171;
+  --error-soft: #2D1212;
+  --warning: #FBBF24;
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.3);
+  --shadow-press: 0 3px 0 0 #000000;
+}

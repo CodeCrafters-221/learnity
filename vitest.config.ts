@@ -22,6 +22,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "ui",
+          root: "packages/ui",
+          include: ["src/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
           name: "db",
           root: "packages/db",
           include: ["src/**/*.test.ts"],

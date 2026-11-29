@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 
 import { fr } from "@/messages/fr";
 
+import { fontVariables } from "./fonts";
+import "./globals.css";
+
 export const metadata: Metadata = {
   title: fr.meta.title,
   description: fr.meta.description,
@@ -10,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={fontVariables}>
       <body>{children}</body>
     </html>
   );
