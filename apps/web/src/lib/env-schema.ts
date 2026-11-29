@@ -22,7 +22,10 @@ export const envSchema = z
     // Fourni par Vercel : distingue la production des déploiements de preview.
     VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
 
+    // URL « pooled » de Neon : celle de l'application.
     DATABASE_URL: postgresUrl,
+    // URL directe : seulement pour drizzle-kit et le seed, l'app ne s'en sert pas.
+    DATABASE_URL_UNPOOLED: postgresUrl.optional(),
 
     BETTER_AUTH_SECRET: z
       .string(required("Doit être un texte."))

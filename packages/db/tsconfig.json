@@ -1,4 +1,7 @@
 {
   "extends": "@learnity/config/tsconfig/library.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "drizzle.config.ts"]
 }

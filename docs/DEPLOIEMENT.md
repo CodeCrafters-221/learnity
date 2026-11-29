@@ -30,3 +30,49 @@ pnpm install
 ```
 
 Sous Windows, si `corepack enable` échoue (droits administrateur, ou erreur « Cannot find matching keyid ») : `npm install -g corepack@latest`, puis `corepack enable pnpm --install-directory "%APPDATA%\npm"`.
+
+## Base de données (Neon)
+
+Une base PostgreSQL hébergée par Neon, découpée en **branches** : chaque branche est une copie isolée de la base, créée en quelques secondes.
+
+| Branche Neon            | Pour qui                            | Données                                |
+| ----------------------- | ----------------------------------- | -------------------------------------- |
+| `production`            | le site en ligne                    | réelles ; jamais de seed de démo       |
+| `dev-<prénom>`          | un membre de l'équipe, en local     | référentiel de démo (`pnpm db:seed`)   |
+| `preview/<branche-git>` | une preview Vercel par pull request | créée par l'intégration Neon de Vercel |
+
+### Créer sa branche de développement
+
+1. Console Neon › projet Learnity › **Branches › New branch**. Nom : `dev-<prénom>` (ex. `dev-awa`). Parent : `production`.
+2. Sur la branche, **Connect** : copier deux URL.
+   - **pooled** (l'hôte contient `-pooler`) → `DATABASE_URL`
+   - **directe** (décocher « Connection pooling ») → `DATABASE_URL_UNPOOLED`
+3. À la racine du dépôt : `cp .env.example .env.local`, puis coller les deux URL. `.env.local` n'est jamais commité, et les URL ne se partagent pas dans le chat ni dans une issue.
+4. Créer les tables puis le référentiel de démo :
+
+   ```bash
+   pnpm db:migrate   # applique packages/db/drizzle/*.sql (URL directe)
+   pnpm db:seed      # UNCHK › IDA › S1–S6, une UE [démo] en S5 ; relançable sans doublon
+   ```
+
+Pour repartir de zéro : sur la branche, **Reset from parent**, puis relancer les deux commandes.
+
+### Pourquoi deux URL
+
+- L'application passe par le **pooler** (PgBouncer) : beaucoup de fonctions serverless partagent peu de connexions.
+- **drizzle-kit et le seed** utilisent l'URL **directe** : une migration a besoin d'une vraie session PostgreSQL. `packages/db` refuse une URL `-pooler` pour ces scripts.
+- Les noms `DATABASE_URL` / `DATABASE_URL_UNPOOLED` sont ceux de l'intégration Neon de Vercel : aucune variable à renommer sur les previews.
+
+### Modifier le schéma
+
+1. Modifier `packages/db/src/schema/*.ts`.
+2. `pnpm db:generate` : écrit une nouvelle migration SQL dans `packages/db/drizzle/`. La relire, puis la commiter avec le schéma.
+3. `pnpm db:migrate` sur sa branche `dev-<prénom>`.
+
+Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle (AGENTS.md).
+
+### Previews Vercel (à finaliser au bloc déploiement)
+
+- Installer l'intégration **Neon** depuis le Marketplace Vercel et la relier au projet Learnity. Elle crée une branche `preview/<branche-git>` à chaque déploiement de preview et y injecte `DATABASE_URL` et `DATABASE_URL_UNPOOLED`.
+- Les migrations de la preview s'appliquent pendant le build (`pnpm db:migrate`), avant `next build`.
+- La production n'est migrée qu'après le merge `develop` → `main`, jamais depuis une preview.

@@ -1,2 +1,3 @@
-// Schéma Drizzle, client et seed : arrivent avec le bloc base de données.
-export {};
+// Point d'entrée de packages/db. Réservé à packages/core (repository.ts) : ESLint l'interdit ailleurs.
+export { createDb, type Database } from "./client.ts";
+export * from "./schema/index.ts";

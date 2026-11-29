@@ -8,7 +8,11 @@
     "./prettier": "./prettier.js",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/library.json": "./tsconfig/library.json",
-    "./tsconfig/nextjs.json": "./tsconfig/nextjs.json"
+    "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
+    "./load-env": {
+      "types": "./load-env.d.ts",
+      "default": "./load-env.js"
+    }
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

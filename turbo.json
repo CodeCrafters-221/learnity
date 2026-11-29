@@ -1,7 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
-  "globalDependencies": [".env"],
+  "globalDependencies": [".env", ".env.local"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -9,6 +9,7 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
       "env": [
         "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
         "BETTER_AUTH_*",
         "GOOGLE_*",
         "EMAIL_*",
@@ -22,6 +23,7 @@
       "persistent": true,
       "passThroughEnv": [
         "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
         "BETTER_AUTH_*",
         "GOOGLE_*",
         "EMAIL_*",
@@ -35,6 +37,7 @@
       "cache": false,
       "passThroughEnv": [
         "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
         "BETTER_AUTH_*",
         "GOOGLE_*",
         "EMAIL_*",
@@ -45,13 +48,16 @@
       ]
     },
     "db:generate": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
     },
     "db:migrate": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
     },
     "db:seed": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
     }
   }
 }
