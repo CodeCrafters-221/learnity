@@ -13,16 +13,36 @@
         "GOOGLE_*",
         "EMAIL_*",
         "RESEND_API_KEY",
-        "NEXT_PUBLIC_*"
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV"
       ]
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_*",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV"
+      ]
     },
     "typecheck": {},
     "test:e2e": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "GOOGLE_*",
+        "EMAIL_*",
+        "RESEND_API_KEY",
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV",
+        "CI"
+      ]
     },
     "db:generate": {
       "cache": false

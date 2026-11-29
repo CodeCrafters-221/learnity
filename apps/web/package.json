@@ -22,7 +22,7 @@
   "devDependencies": {
     "@learnity/config": "workspace:*",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^22.20.7",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "~6.0.3"

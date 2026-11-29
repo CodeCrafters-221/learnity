@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@learnity/config": "workspace:*",
-    "@types/node": "^22.20.7",
+    "@types/node": "^24.19.4",
     "typescript": "~6.0.3"
   }
 }

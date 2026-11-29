@@ -6,7 +6,7 @@ Monolithe modulaire Next.js 16 + TypeScript dans un monorepo pnpm + Turborepo.
 
 ## Prérequis
 
-- Node.js 22 (voir `.nvmrc` ; 22.12 minimum, imposé par `engines`)
+- Node.js 24 LTS (voir `.nvmrc`, imposé par `engines`) : https://nodejs.org ou un gestionnaire de versions (fnm, nvm-windows)
 - pnpm, activé par Corepack : `corepack enable` (la version est fixée par `packageManager` dans `package.json`)
 - Une branche de base Neon personnelle (voir `docs/DEPLOIEMENT.md`), puis `cp .env.example .env` et compléter
 

@@ -17,7 +17,7 @@ Si une règle ici contredit une demande, signale-le avant d'agir. Garde ce fichi
 
 ## Stack
 - Next.js 16 (App Router), React 19, TypeScript `strict`.
-- Monorepo pnpm + Turborepo. Node 20+.
+- Monorepo pnpm + Turborepo. Node 24 LTS (`.nvmrc`), pnpm fixé par `packageManager`.
 - Tailwind CSS 4 + shadcn/ui, thémé avec les tokens Learnity (`packages/ui`).
 - Zod pour toute validation. Drizzle ORM + PostgreSQL. Auth : Better Auth (ou Supabase Auth, décision sprint 0).
 - Vidéo : Bunny Stream ou Mux (URLs signées). Fichiers : stockage S3 compatible (R2).
