@@ -76,9 +76,8 @@ Tout passe par des pull requests vers `develop`, avec une CI obligatoire.
 **Pour le propriétaire du dépôt et des comptes**
 
 1. **Vercel** : créer le projet, relier l'intégration Neon et définir les variables (procédure dans `docs/DEPLOIEMENT.md`), puis vérifier la première preview.
-2. **GitHub** :
-   - branche par défaut `develop` ;
-   - règles de protection de `main` et `develop` (PR obligatoire, 1 relecture, contrôle `typecheck · lint · test · build`) ;
+2. **GitHub** (la branche par défaut est déjà `develop`) :
+   - règles de protection de `main` et `develop` (PR obligatoire, 1 relecture, contrôle `typecheck · lint · test · build`). Un ruleset « main » existe déjà, mais il est désactivé, ne vise aucune branche et ne contient que l'interdiction de supprimer et de forcer : il faut l'activer et le compléter ;
    - suppression automatique des branches mergées ;
    - supprimer les anciennes branches déjà mergées.
 3. **Resend** : domaine d'envoi vérifié et `EMAIL_FROM` de production.
