@@ -11,7 +11,7 @@ import {
 import { redirect } from "next/navigation";
 
 import { fieldErrorsFrom, stateFromError, text } from "@/actions/form-helpers";
-import type { FormState } from "@/features/auth/form-state";
+import type { FormState } from "@/components/form/form-state";
 import { routes, safeRedirect } from "@/lib/routes";
 import { core } from "@/lib/server";
 import { actionContext, getCurrentUser } from "@/lib/session";

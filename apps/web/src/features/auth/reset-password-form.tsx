@@ -4,12 +4,11 @@ import { Input } from "@learnity/ui";
 import { useActionState } from "react";
 
 import { resetPasswordAction } from "@/actions/auth";
+import { Field } from "@/components/form/field";
+import { FormMessage } from "@/components/form/form-message";
+import { initialFormState } from "@/components/form/form-state";
+import { SubmitButton } from "@/components/form/submit-button";
 import { fr } from "@/messages/fr";
-
-import { Field } from "./field";
-import { FormMessage } from "./form-message";
-import { initialFormState } from "./form-state";
-import { SubmitButton } from "./submit-button";
 
 const t = fr.auth;
 

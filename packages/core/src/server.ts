@@ -7,6 +7,7 @@ import { createAcademicRepository } from "./academic/repository";
 import { createAcademicService } from "./academic/service";
 import { createCatalogRepository } from "./catalog/repository";
 import { createCatalogService } from "./catalog/service";
+import { createAuditLog } from "./shared/audit.repository";
 import { getDatabase } from "./shared/database.repository";
 import { createRateLimiter } from "./shared/rate-limit";
 import { createRateLimitStore } from "./shared/rate-limit.repository";
@@ -24,7 +25,10 @@ export function createCore(config: CoreConfig) {
     rateLimiter: createRateLimiter(createRateLimitStore(db)),
     urls: config.urls,
   });
-  const catalog = createCatalogService(createCatalogRepository(db));
+  const catalog = createCatalogService({
+    repo: createCatalogRepository(db),
+    audit: createAuditLog(db),
+  });
   return { auth, accounts, academic, catalog };
 }
 
