@@ -1,5 +1,5 @@
-// `pnpm db:seed` : référentiel de démonstration (UNCHK › IDA › S1–S6 › une UE [démo]) et deux
-// comptes de démo (admin, étudiant L3 · S5).
+// `pnpm db:seed` : référentiel de démonstration (UNCHK › IDA › S1–S6 › une UE [démo]), deux
+// comptes de démo (admin, étudiant L3 · S5) et un catalogue de démo (catégories, tags, 3 cours).
 // Idempotent : on peut le relancer, il met à jour au lieu de dupliquer.
 import { hashPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
@@ -10,8 +10,15 @@ import {
   academicProfiles,
   academicUnits,
   accounts,
+  categories,
+  chapters,
+  courses,
+  courseTags,
+  lessons,
+  mediaAssets,
   programs,
   semesters,
+  tags,
   universities,
   users,
 } from "./schema/index.ts";
@@ -19,9 +26,13 @@ import {
   ACADEMIC_YEAR,
   DEFAULT_DEMO_PASSWORD,
   seedDemoAccounts,
+  seedCategories,
+  seedCourses,
   seedDemoUnit,
   seedProgram,
   seedSemesters,
+  seedTags,
+  seedTextContent,
   seedUniversity,
 } from "./seed-data.ts";
 
@@ -81,6 +92,7 @@ try {
         set: { name: unit.name, description: unit.description },
       });
 
+    let adminId: string | undefined;
     for (const demo of seedDemoAccounts) {
       const [user] = await tx
         .insert(users)
@@ -98,6 +110,7 @@ try {
         })
         .returning({ id: users.id });
       if (!user) throw new Error(`Compte ${demo.email} non créé`);
+      if (demo.role === "admin") adminId = user.id;
 
       // Compte « credential » de Better Auth : mot de passe remis à la valeur de démo à chaque seed.
       const [credential] = await tx
@@ -132,9 +145,116 @@ try {
           .onConflictDoUpdate({ target: academicProfiles.userId, set: profile });
       }
     }
+    if (!adminId) throw new Error("Compte admin de démo introuvable");
+
+    // Catalogue de démo : catégories, tags, puis cours. Les chapitres et leçons d'un cours de démo
+    // sont recréés à chaque seed (l'état reste celui de seed-data.ts).
+    const categoryIds = new Map<string, string>();
+    for (const { children, ...domain } of seedCategories) {
+      const [row] = await tx
+        .insert(categories)
+        .values({ ...domain, parentId: null })
+        .onConflictDoUpdate({ target: categories.slug, set: { ...domain, parentId: null } })
+        .returning({ id: categories.id });
+      if (!row) throw new Error(`Domaine ${domain.slug} non créé`);
+      categoryIds.set(domain.slug, row.id);
+      for (const technology of children) {
+        const values = { ...technology, parentId: row.id };
+        const [child] = await tx
+          .insert(categories)
+          .values(values)
+          .onConflictDoUpdate({ target: categories.slug, set: values })
+          .returning({ id: categories.id });
+        if (!child) throw new Error(`Technologie ${technology.slug} non créée`);
+        categoryIds.set(technology.slug, child.id);
+      }
+    }
+
+    const tagIds = new Map<string, string>();
+    for (const tag of seedTags) {
+      const [row] = await tx
+        .insert(tags)
+        .values(tag)
+        .onConflictDoUpdate({ target: tags.slug, set: { name: tag.name } })
+        .returning({ id: tags.id });
+      if (!row) throw new Error(`Tag ${tag.slug} non créé`);
+      tagIds.set(tag.slug, row.id);
+    }
+
+    for (const { chapters: seedChapters, categorySlug, tagSlugs, ...course } of seedCourses) {
+      const values = {
+        ...course,
+        kind: "training" as const,
+        ownerId: adminId,
+        categoryId: categoryIds.get(categorySlug),
+        publishedAt: course.status === "published" ? new Date() : null,
+        deletedAt: null,
+      };
+      const [row] = await tx
+        .insert(courses)
+        .values(values)
+        .onConflictDoUpdate({ target: courses.slug, set: values })
+        .returning({ id: courses.id });
+      if (!row) throw new Error(`Cours ${course.slug} non créé`);
+
+      await tx.delete(courseTags).where(eq(courseTags.courseId, row.id));
+      for (const slug of tagSlugs) {
+        const tagId = tagIds.get(slug);
+        if (!tagId) throw new Error(`Tag ${slug} introuvable`);
+        await tx.insert(courseTags).values({ courseId: row.id, tagId });
+      }
+
+      await tx.delete(chapters).where(eq(chapters.courseId, row.id));
+      for (const [chapterIndex, chapter] of seedChapters.entries()) {
+        const [chapterRow] = await tx
+          .insert(chapters)
+          .values({ courseId: row.id, title: chapter.title, position: chapterIndex })
+          .returning({ id: chapters.id });
+        if (!chapterRow) throw new Error(`Chapitre ${chapter.title} non créé`);
+
+        for (const [lessonIndex, lesson] of chapter.lessons.entries()) {
+          let videoAssetId: string | null = null;
+          // Vidéo factice du FakeVideoProvider : « prête » si elle a une durée, sinon en attente.
+          if (lesson.type === "video") {
+            const asset = {
+              kind: "video" as const,
+              provider: "fake",
+              providerRef: `demo/${course.slug}/${lesson.slug}`,
+              status: lesson.durationSec > 0 ? ("ready" as const) : ("pending" as const),
+              filename: `${lesson.slug}.mp4`,
+              mimeType: "video/mp4",
+              durationSec: lesson.durationSec,
+              uploadedBy: adminId,
+            };
+            const [assetRow] = await tx
+              .insert(mediaAssets)
+              .values(asset)
+              .onConflictDoUpdate({
+                target: [mediaAssets.provider, mediaAssets.providerRef],
+                set: asset,
+              })
+              .returning({ id: mediaAssets.id });
+            videoAssetId = assetRow?.id ?? null;
+          }
+          await tx.insert(lessons).values({
+            chapterId: chapterRow.id,
+            courseId: row.id,
+            title: lesson.title,
+            slug: lesson.slug,
+            type: lesson.type,
+            position: lessonIndex,
+            previewRank: lesson.previewRank,
+            videoAssetId,
+            content: lesson.type === "text" ? seedTextContent(lesson) : null,
+            durationSec: lesson.durationSec,
+          });
+        }
+      }
+    }
   });
   console.info(
     "Seed terminé : UNCHK › IDA › S1–S6 (S6 sans examen), une UE [démo] en S5, " +
+      `catalogue de démo (${seedCourses.length} cours), ` +
       `comptes de démo : ${seedDemoAccounts.map((a) => a.email).join(", ")} (mot de passe : voir seed-data.ts).`,
   );
 } finally {

@@ -254,7 +254,7 @@ Une section **Admin › Renforcement** : référentiel (universités, filières,
 | `/cours` | Catalogue + filtres | Public |
 | `/cours/[categorie]/[sous-categorie]` | Cours d'un domaine ou d'une technologie (ex. `/cours/developpement-web/react`) | Public |
 | `/cours/[slug]` | Fiche cours : programme, aperçu, avis, prix | Public |
-| `/formations` | Catalogue des formations tech (alias de `/cours`) | Public |
+| `/formations` | Redirige (308) vers `/cours`, l'URL canonique du catalogue | Public |
 | `/renforcement` | Présentation du renforcement UNCHK, choix niveau / semestre, 3 offres, FAQ | Public |
 | `/renforcement/mon-semestre` | UE du semestre de l'étudiant | Connecté |
 | `/renforcement/[ue]` | Page UE : cours, ressources, quiz, prépa examen, séances live (programme public, contenus verrouillés sans droit) | Selon `getAccess` |
@@ -672,7 +672,9 @@ Validées par l'équipe le 16 novembre 2026.
 | Prix d'un cours à l'unité | Fixé cours par cours selon le contenu et le nombre d'heures, saisi par l'admin à la création (`Course.lifetimePrice`) |
 | Agrégateur de paiement | Choisi après le développement de la plateforme ; le paiement réel s'intègre en dernier |
 | Base et auth (29/11) | Better Auth + Drizzle sur PostgreSQL Neon (branche par développeur et par preview). Voir `docs/adr/0001-authentification.md` |
-| Hébergeur vidéo | Bunny Stream ou Mux, choix après un test de lecture en 3G avant le sprint 1 |
+| Hébergeur vidéo | Bunny Stream ou Mux, choix après un test de lecture en 3G. Au sprint 1 (5/12), interface `VideoProvider` avec un `FakeVideoProvider` en dev et preview ; le vrai hébergeur s'ajoute en une classe |
+| Fichiers (5/12) | Interface `StorageProvider` : disque local en dev et e2e, R2 (S3 compatible) dès que le compte existe |
+| Catalogue (5/12) | `/cours` est l'URL canonique, `/formations` y redirige. Un slug est unique entre catégories et cours (`/cours/[x]` sert aux deux). Banque de questions (ADM-07) au sprint 3 |
 | Connexion par téléphone | Pas en V1, prévue plus tard |
 
 Plus aucun point bloquant pour démarrer le sprint 0.

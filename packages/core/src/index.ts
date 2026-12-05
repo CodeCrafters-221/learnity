@@ -21,12 +21,40 @@ export {
   type UniversityOption,
 } from "./academic/schemas";
 
+export { canEditCourse, getPublicationChecklist, isPublishable } from "./catalog/policies";
+export {
+  categoryInputSchema,
+  courseDraftSchema,
+  courseFormats,
+  courseKinds,
+  courseLevels,
+  courseStatuses,
+  coverTones,
+  lessonTypes,
+  MAX_PREVIEW_RANK,
+  tagInputSchema,
+  type CategoryInput,
+  type CategoryNode,
+  type ChecklistItem,
+  type CourseDraftInput,
+  type CourseFormat,
+  type CourseKind,
+  type CourseLevel,
+  type CourseStatus,
+  type CoverTone,
+  type LessonType,
+  type Tag,
+  type TagInput,
+} from "./catalog/schemas";
+export { slugify } from "./shared/slug";
+
 export {
   AccessDeniedError,
   DomainError,
   EmailAlreadyUsedError,
   InvalidCredentialsError,
   InvalidTokenError,
+  NotFoundError,
   RateLimitedError,
   ValidationError,
 } from "./shared/errors";

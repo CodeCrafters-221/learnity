@@ -5,6 +5,8 @@ import { createUsersRepository } from "./accounts/repository";
 import { createAccountsService, type AccountsDeps } from "./accounts/service";
 import { createAcademicRepository } from "./academic/repository";
 import { createAcademicService } from "./academic/service";
+import { createCatalogRepository } from "./catalog/repository";
+import { createCatalogService } from "./catalog/service";
 import { getDatabase } from "./shared/database.repository";
 import { createRateLimiter } from "./shared/rate-limit";
 import { createRateLimitStore } from "./shared/rate-limit.repository";
@@ -22,7 +24,8 @@ export function createCore(config: CoreConfig) {
     rateLimiter: createRateLimiter(createRateLimitStore(db)),
     urls: config.urls,
   });
-  return { auth, accounts, academic };
+  const catalog = createCatalogService(createCatalogRepository(db));
+  return { auth, accounts, academic, catalog };
 }
 
 export type Core = ReturnType<typeof createCore>;

@@ -56,3 +56,232 @@ export const seedDemoAccounts = [
     studentSemester: 5,
   },
 ] as const;
+
+// Catalogue de démonstration (CAT-01, CAT-04) : de quoi remplir le catalogue, la fiche cours et
+// l'admin pendant le développement. Les vrais cours sont saisis par l'équipe dans l'admin.
+export const seedCategories = [
+  {
+    name: "Développement web",
+    slug: "developpement-web",
+    tone: "ink",
+    glyph: "</>",
+    position: 0,
+    children: [
+      { name: "HTML et CSS", slug: "html-css", tone: "paper", glyph: "<>", position: 0 },
+      { name: "JavaScript", slug: "javascript", tone: "declic", glyph: "{ }", position: 1 },
+      { name: "React", slug: "react", tone: "ink", glyph: "⚛", position: 2 },
+    ],
+  },
+  {
+    name: "Développement mobile",
+    slug: "developpement-mobile",
+    tone: "declic",
+    glyph: "[ ]",
+    position: 1,
+    children: [{ name: "Flutter", slug: "flutter", tone: "paper", glyph: "F", position: 0 }],
+  },
+] as const;
+
+export const seedTags = [
+  { name: "HTML", slug: "html" },
+  { name: "CSS", slug: "css" },
+  { name: "JavaScript", slug: "javascript" },
+  { name: "React", slug: "react" },
+  { name: "Dart", slug: "dart" },
+] as const;
+
+type SeedLesson = {
+  title: string;
+  slug: string;
+  type: "video" | "text";
+  previewRank: number | null;
+  durationSec: number;
+};
+
+const textDocument = (heading: string, paragraph: string) => ({
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: heading }] },
+    { type: "paragraph", content: [{ type: "text", text: paragraph }] },
+  ],
+});
+
+export const seedTextContent = (lesson: SeedLesson) =>
+  textDocument(lesson.title, "Contenu de démonstration créé par le seed.");
+
+export const seedCourses: {
+  slug: string;
+  title: string;
+  summary: string;
+  categorySlug: string;
+  tagSlugs: string[];
+  format: "video" | "text" | "mixed";
+  level: "beginner" | "intermediate" | "advanced";
+  objectives: string[];
+  prerequisites: string[];
+  estimatedMinutes: number;
+  status: "draft" | "published";
+  lifetimePrice: number | null;
+  chapters: { title: string; lessons: SeedLesson[] }[];
+}[] = [
+  {
+    slug: "html-css-premiers-pas",
+    title: "HTML et CSS : tes premiers pas",
+    summary: "Construis et mets en forme ta première page web, de zéro.",
+    categorySlug: "html-css",
+    tagSlugs: ["html", "css"],
+    format: "mixed",
+    level: "beginner",
+    objectives: [
+      "Structurer une page avec les bonnes balises HTML",
+      "Mettre en forme une page avec CSS",
+      "Publier ta page en ligne",
+    ],
+    prerequisites: ["Savoir utiliser un navigateur web"],
+    estimatedMinutes: 180,
+    status: "published",
+    lifetimePrice: 9_900,
+    chapters: [
+      {
+        title: "Découvrir le web",
+        lessons: [
+          {
+            title: "Comment fonctionne une page web",
+            slug: "comment-fonctionne-une-page-web",
+            type: "video",
+            previewRank: 1,
+            durationSec: 420,
+          },
+          {
+            title: "Installer ton éditeur de code",
+            slug: "installer-ton-editeur",
+            type: "text",
+            previewRank: 2,
+            durationSec: 300,
+          },
+        ],
+      },
+      {
+        title: "Structurer avec HTML",
+        lessons: [
+          {
+            title: "Titres, paragraphes et liens",
+            slug: "titres-paragraphes-liens",
+            type: "video",
+            previewRank: 3,
+            durationSec: 600,
+          },
+          {
+            title: "Images et listes",
+            slug: "images-et-listes",
+            type: "text",
+            previewRank: null,
+            durationSec: 480,
+          },
+        ],
+      },
+      {
+        title: "Mettre en forme avec CSS",
+        lessons: [
+          {
+            title: "Sélecteurs et couleurs",
+            slug: "selecteurs-et-couleurs",
+            type: "video",
+            previewRank: null,
+            durationSec: 720,
+          },
+          {
+            title: "Mise en page avec Flexbox",
+            slug: "flexbox",
+            type: "text",
+            previewRank: null,
+            durationSec: 900,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "react-debutant",
+    title: "React pour débutants",
+    summary: "Crée des interfaces modernes avec des composants réutilisables.",
+    categorySlug: "react",
+    tagSlugs: ["javascript", "react"],
+    format: "video",
+    level: "intermediate",
+    objectives: ["Créer des composants", "Gérer l'état avec les hooks", "Appeler une API"],
+    prerequisites: ["Bases de JavaScript", "HTML et CSS"],
+    estimatedMinutes: 240,
+    status: "published",
+    lifetimePrice: 14_900,
+    chapters: [
+      {
+        title: "Les composants",
+        lessons: [
+          {
+            title: "Pourquoi React ?",
+            slug: "pourquoi-react",
+            type: "video",
+            previewRank: 1,
+            durationSec: 360,
+          },
+          {
+            title: "Ton premier composant",
+            slug: "premier-composant",
+            type: "video",
+            previewRank: 2,
+            durationSec: 540,
+          },
+        ],
+      },
+      {
+        title: "L'état et les hooks",
+        lessons: [
+          {
+            title: "useState",
+            slug: "use-state",
+            type: "video",
+            previewRank: null,
+            durationSec: 660,
+          },
+          {
+            title: "useEffect",
+            slug: "use-effect",
+            type: "video",
+            previewRank: null,
+            durationSec: 720,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "flutter-premiere-app",
+    title: "Flutter : ta première application mobile",
+    summary: "Crée une application Android et iOS avec un seul code.",
+    categorySlug: "flutter",
+    tagSlugs: ["dart"],
+    format: "video",
+    level: "beginner",
+    objectives: ["Installer Flutter", "Construire des écrans avec les widgets"],
+    prerequisites: ["Notions de programmation"],
+    estimatedMinutes: 90,
+    // Brouillon incomplet : montre la liste de vérification avant publication dans l'admin.
+    status: "draft",
+    lifetimePrice: null,
+    chapters: [
+      {
+        title: "Installer Flutter",
+        lessons: [
+          {
+            title: "Installer le SDK",
+            slug: "installer-le-sdk",
+            type: "video",
+            previewRank: null,
+            durationSec: 0,
+          },
+        ],
+      },
+    ],
+  },
+];

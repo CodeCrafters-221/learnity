@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { seedDemoAccounts, seedDemoUnit, seedSemesters, seedUniversity } from "./seed-data.ts";
+import {
+  seedCategories,
+  seedCourses,
+  seedDemoAccounts,
+  seedDemoUnit,
+  seedSemesters,
+  seedTags,
+  seedUniversity,
+} from "./seed-data.ts";
 
 describe("REN-01 academic seed data", () => {
   it("creates S1 to S6 for the program", () => {
@@ -37,5 +45,40 @@ describe("AUTH-01 demo accounts", () => {
     expect(seedDemoAccounts.map((a) => a.role).sort()).toEqual(["admin", "student"]);
     expect(seedDemoAccounts.find((a) => a.role === "student")?.studentSemester).toBe(5);
     expect(seedDemoAccounts.every((a) => a.email.endsWith(".test"))).toBe(true);
+  });
+});
+
+describe("CAT-01 demo catalog seed data", () => {
+  const categorySlugs = seedCategories.flatMap((d) => [d.slug, ...d.children.map((t) => t.slug)]);
+
+  it("CAT-05 keeps slugs unique between categories and courses (/cours/[x] serves both)", () => {
+    const slugs = [...categorySlugs, ...seedCourses.map((c) => c.slug)];
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it("files every course under a seeded technology, with seeded tags", () => {
+    const tagSlugs = seedTags.map((t) => t.slug);
+    for (const course of seedCourses) {
+      expect(categorySlugs).toContain(course.categorySlug);
+      for (const tag of course.tagSlugs) expect(tagSlugs).toContain(tag);
+    }
+  });
+
+  it("BR-01 uses each preview rank at most once per course, between 1 and 3", () => {
+    for (const course of seedCourses) {
+      const ranks = course.chapters
+        .flatMap((c) => c.lessons)
+        .map((l) => l.previewRank)
+        .filter((rank) => rank !== null);
+      expect(new Set(ranks).size).toBe(ranks.length);
+      expect(ranks.every((rank) => rank >= 1 && rank <= 3)).toBe(true);
+    }
+  });
+
+  it("keeps lesson slugs unique within a course", () => {
+    for (const course of seedCourses) {
+      const slugs = course.chapters.flatMap((c) => c.lessons.map((l) => l.slug));
+      expect(new Set(slugs).size).toBe(slugs.length);
+    }
   });
 });
