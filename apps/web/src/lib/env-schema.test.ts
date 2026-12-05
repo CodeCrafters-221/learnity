@@ -51,4 +51,28 @@ describe("NFR-04 environment validation", () => {
   it("refuses the console e-mail transport in production", () => {
     expect(() => parseEnv({ ...valid, VERCEL_ENV: "production" })).toThrowError(/EMAIL_TRANSPORT/);
   });
+
+  it("uses the branch URL on a Vercel preview when the app URLs are not set", () => {
+    const { BETTER_AUTH_URL: _auth, NEXT_PUBLIC_APP_URL: _app, ...rest } = valid;
+    const env = parseEnv({
+      ...rest,
+      VERCEL_ENV: "preview",
+      VERCEL_BRANCH_URL: "learnity-git-feat-x.vercel.app",
+    });
+    expect(env.BETTER_AUTH_URL).toBe("https://learnity-git-feat-x.vercel.app");
+    expect(env.NEXT_PUBLIC_APP_URL).toBe("https://learnity-git-feat-x.vercel.app");
+  });
+
+  it("never guesses the URLs in production", () => {
+    const { BETTER_AUTH_URL: _auth, ...rest } = valid;
+    expect(() =>
+      parseEnv({
+        ...rest,
+        VERCEL_ENV: "production",
+        EMAIL_TRANSPORT: "resend",
+        RESEND_API_KEY: "re_x",
+        VERCEL_BRANCH_URL: "x.vercel.app",
+      }),
+    ).toThrowError(/BETTER_AUTH_URL/);
+  });
 });

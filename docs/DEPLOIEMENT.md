@@ -71,11 +71,54 @@ Pour repartir de zéro : sur la branche, **Reset from parent**, puis relancer le
 
 Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle (AGENTS.md).
 
-### Previews Vercel (à finaliser au bloc déploiement)
+## Déploiement sur Vercel
 
-- Installer l'intégration **Neon** depuis le Marketplace Vercel et la relier au projet Learnity. Elle crée une branche `preview/<branche-git>` à chaque déploiement de preview et y injecte `DATABASE_URL` et `DATABASE_URL_UNPOOLED`.
-- Les migrations de la preview s'appliquent pendant le build (`pnpm db:migrate`), avant `next build`.
-- La production n'est migrée qu'après le merge `develop` → `main`, jamais depuis une preview.
+Une URL de preview par pull request, avec sa propre base ; la production suit `main`.
+
+| Branche Git                      | Déploiement Vercel                              | Base Neon                                             |
+| -------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `main`                           | Production                                      | `production`                                          |
+| `develop` et toute branche de PR | Preview (`learnity-git-<branche>-….vercel.app`) | `preview/<branche-git>`, créée par l'intégration Neon |
+
+### Mise en place (une seule fois, par le propriétaire du compte Vercel)
+
+1. **Créer le projet** : Vercel › Add New › Project › importer `CodeCrafters-221/learnity`.
+   - **Root Directory** : `apps/web` (Vercel détecte le monorepo pnpm et installe depuis la racine).
+   - Framework : Next.js. La commande de build vient de `apps/web/vercel.json`, ne pas la remplacer dans l'interface.
+   - **Node.js Version** : 24.x (Settings › General), comme `.nvmrc`.
+   - Variable `ENABLE_EXPERIMENTAL_COREPACK=1` (tous les environnements) : Vercel utilise alors la version de pnpm fixée par `packageManager`.
+2. **Branche de production** : Settings › Git › Production Branch = `main`.
+3. **Relier Neon** : Vercel › Integrations › Marketplace › **Neon**, installer, choisir le projet Neon Learnity et le projet Vercel.
+   - Activer **« Create a branch for each preview deployment »**. Neon crée `preview/<branche-git>` (copie de `production`) et injecte `DATABASE_URL` (pooled) et `DATABASE_URL_UNPOOLED` (directe) dans la preview.
+   - La production reçoit les URL de la branche `production`.
+   - Option conseillée : suppression automatique des branches de preview quand la branche Git est supprimée.
+4. **Variables d'environnement** (Settings › Environment Variables) :
+
+   | Variable                                   | Preview                                                        | Production                                  |
+   | ------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------- |
+   | `BETTER_AUTH_SECRET`                       | une valeur (32+ caractères, `openssl rand -base64 32`)         | **une autre** valeur                        |
+   | `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`   | ne pas définir : l'URL de la branche est prise automatiquement | `https://<domaine de production>`           |
+   | `EMAIL_TRANSPORT`                          | `console` (e-mails dans les logs Vercel)                       | `resend`                                    |
+   | `RESEND_API_KEY`, `EMAIL_FROM`             | —                                                              | clé Resend et expéditeur du domaine vérifié |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | facultatif                                                     | si la connexion Google est ouverte          |
+
+   Ne jamais copier une valeur de production dans la preview (AGENTS.md).
+
+5. **Protection des previews** : laisser **Deployment Protection › Vercel Authentication** activée. Les previews contiennent les comptes de démo du seed, dont le mot de passe est dans le dépôt.
+
+### Ce que fait chaque build (`apps/web/scripts/vercel-build.mjs`)
+
+1. `pnpm --filter @learnity/db db:migrate` : applique les migrations sur la base de l'environnement (branche de preview, ou production).
+2. **Preview seulement** : `pnpm --filter @learnity/db db:seed` (référentiel UNCHK et comptes de démo). Le seed refuse de tourner en production.
+3. `next build` via Turborepo.
+
+Une étape en échec arrête le déploiement, et la version précédente reste en ligne. La production n'est migrée que par un déploiement de `main`, donc après une PR `develop` → `main`.
+
+### Vérifier une preview
+
+1. Ouvrir la PR sur GitHub : le bot Vercel commente l'URL de la preview.
+2. Se connecter avec `etudiant@learnity.test` : le tableau de bord affiche « UNCHK · L3 · Semestre 5 ».
+3. Les e-mails (vérification, mot de passe) n'apparaissent que dans les logs du déploiement (Vercel › Deployment › Logs), avec le lien.
 
 ## Comptes de démo et tests de bout en bout
 

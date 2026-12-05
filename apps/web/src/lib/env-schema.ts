@@ -78,13 +78,32 @@ export const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
+/**
+ * Previews Vercel : chaque branche a sa propre URL, qu'on ne peut pas écrire à l'avance dans les
+ * réglages. Si BETTER_AUTH_URL ou NEXT_PUBLIC_APP_URL manquent sur une preview, on prend l'URL
+ * stable de la branche (VERCEL_BRANCH_URL, fournie par Vercel). Jamais en production : là, les deux
+ * variables doivent être écrites explicitement.
+ */
+function withPreviewUrls(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const host = env.VERCEL_BRANCH_URL ?? env.VERCEL_URL;
+  if (env.VERCEL_ENV !== "preview" || !host) return env;
+  const url = `https://${host}`;
+  return {
+    ...env,
+    BETTER_AUTH_URL: env.BETTER_AUTH_URL ?? url,
+    NEXT_PUBLIC_APP_URL: env.NEXT_PUBLIC_APP_URL ?? url,
+  };
+}
+
 /** Valide un objet de variables et lève une erreur lisible qui liste toutes les variables fautives. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   // Une variable vide dans .env (« FOO= ») doit compter comme absente.
-  const cleaned = Object.fromEntries(
+  const cleaned: Record<string, string | undefined> = Object.fromEntries(
     Object.entries(source).filter(([, value]) => value !== undefined && value !== ""),
   );
-  const result = envSchema.safeParse(cleaned);
+  const result = envSchema.safeParse(withPreviewUrls(cleaned));
   if (!result.success) {
     const lines = result.error.issues.map(
       (issue) => `  - ${issue.path.join(".")} : ${issue.message}`,
