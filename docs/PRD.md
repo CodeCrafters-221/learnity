@@ -139,7 +139,7 @@ Priorités : **P0** indispensable au lancement · **P1** dans la V1 si le planni
 | CAT-02 | Liste des cours publiés avec filtres domaine, technologie, niveau (débutant, intermédiaire, avancé), format, aperçu gratuit | P0 | Catalogue |
 | CAT-03 | Recherche plein texte (titre, matière) | P1 | Catalogue |
 | CAT-04 | Fiche cours : objectifs, prérequis, technologies, niveau, programme (chapitres › leçons avec badge Aperçu/Premium), durée, format, avis, 3 options d'accès | P0 | Cours |
-| CAT-05 | URLs SEO : `/cours/[categorie]/[sous-categorie]`, `/cours/[slug]` | P0 | — |
+| CAT-05 | URLs SEO : `/cours/[categorie]/[sous-categorie]`, `/cours/[slug]` ; `/cours` est canonique, `/formations` y redirige (308) ; un slug est unique entre catégories et cours | P0 | — |
 
 **Critères CAT-04** : seules les leçons accessibles sont cliquables ; les boutons mènent à la leçon 1, au paiement Premium ou à l'achat à vie ; données structurées `Course` présentes.
 
@@ -224,7 +224,7 @@ Priorités : **P0** indispensable au lancement · **P1** dans la V1 si le planni
 | ADM-04 | Éditeur de structure : chapitres et leçons réordonnables, type, `previewRank`, XP | P0 | AdminCours |
 | ADM-05 | Upload vidéo (encodage chez l'hébergeur) et PDF | P0 | AdminCours |
 | ADM-06 | Éditeur de leçon texte (Tiptap) avec blocs de code par langage, encadrés, images | P0 | AdminCours |
-| ADM-07 | Banque de questions et quiz (seuil, durée, XP) | P0 | AdminGestion |
+| ADM-07 | Banque de questions et quiz (seuil, durée, XP) ; livré au sprint 3 avec le moteur de quiz | P0 | AdminGestion |
 | ADM-08 | Arbre des domaines et technologies, tags | P0 | AdminGestion |
 | ADM-09 | Apprenants : recherche, statut d'accès, prolonger un abonnement, accorder un cours | P0 | AdminGestion |
 | ADM-10 | Paiements : filtres par statut, revérifier, rembourser | P0 | AdminGestion |
@@ -289,9 +289,9 @@ Formateurs externes et partage de revenus (V2/V3, non décidé), application mob
 | Sprint | Semaines | Livrable | Exigences principales |
 | --- | --- | --- | --- |
 | 0 | S1–2 | Fondations : monorepo, CI, design system, schéma, auth | AUTH-01..04, NFR-09 |
-| 1 | S3–4 | Catalogue + admin cours | CAT-*, ADM-01..08 |
+| 1 | S3–4 | Catalogue + admin cours | CAT-*, ADM-01..06, ADM-08 |
 | 2 | S5–6 | Apprentissage | LRN-*, STU-01..02 |
-| 3 | S7–8 | Quiz + XP | QZ-*, STU-03..04 |
+| 3 | S7–8 | Quiz + XP | QZ-*, STU-03..04, ADM-07 |
 | 4 | S9–10 | Renforcement UNCHK | REN-* |
 | 5 | S11–12 | Paiement (simulé puis réel) + abonnements | PAY-*, NTF-01..03, STU-05, ADM-09..10 |
 | ◆ | — | Validation : un vrai paiement Wave, OM et carte de bout en bout | PAY-02..05 |
@@ -307,6 +307,6 @@ Formateurs externes et partage de revenus (V2/V3, non décidé), application mob
 - Liste des premiers cours web et mobile au lancement.
 - Choix de l'agrégateur de paiement (après développement).
 - ~~Base et auth : Supabase ou Postgres + Better Auth (sprint 0).~~ Tranché le 29/11/2026 : Better Auth + Drizzle sur Neon (`docs/adr/0001-authentification.md`).
-- Hébergeur vidéo : Bunny Stream ou Mux (test 3G avant sprint 1).
+- Hébergeur vidéo : Bunny Stream ou Mux. En attendant le test 3G, tout passe par `VideoProvider` (`FakeVideoProvider` en dev et preview, décidé le 5/12/2026).
 - Grille de prix des achats à vie.
 - Textes juridiques (CGU, confidentialité) à faire relire.

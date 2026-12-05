@@ -156,6 +156,7 @@ Gabarit d'un module `core` : `schemas.ts` · `service.ts` · `repository.ts` · 
 - Abonnement prépayé sans prélèvement automatique (mobile money).
 - Agrégateur de paiement choisi après le développement ; tout passe par `PaymentProvider`.
 - Connexion par téléphone : pas en V1.
+- Catalogue (5/12) : `/cours` canonique, `/formations` y redirige ; slug unique entre catégories et cours. Vidéo et fichiers derrière `VideoProvider` et `StorageProvider` (fakes en dev).
 - Repositionnement du 20/11/2026 : Bac, BEFEM et Licence abandonnés au profit des cours tech.
 - Renforcement (20/11) : offres dédiées (Pass 3 000 / mois, 28 800 / an, Premium + Renforcement 5 900 / mois), pas d'aperçu gratuit, filière IDA seule, contenus 100 % originaux, pas de démarche auprès de l'UNCHK.
 - Leçons texte : blocs de code avec coloration syntaxique et bouton « Copier » (Shiki côté serveur).
