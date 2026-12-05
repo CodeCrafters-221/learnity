@@ -7,7 +7,7 @@
 
 ### Node.js 24 LTS
 
-Le projet exige Node 24 (`.nvmrc`, `"engines": { "node": ">=24 <25" }`). Avec `engine-strict=true` (`.npmrc`), pnpm refuse de tourner sur une autre version. La CI lit la même version dans `.nvmrc`.
+Le projet exige Node 24 (`.nvmrc`, et `"engines": { "node": "24.x" }` dans `package.json` et `apps/web/package.json`, que Vercel lit pour choisir sa version de Node). Avec `engine-strict=true` (`.npmrc`), pnpm refuse de tourner sur une autre version. La CI lit la même version dans `.nvmrc`.
 
 Vérifier :
 
@@ -85,7 +85,7 @@ Une URL de preview par pull request, avec sa propre base ; la production suit `m
 1. **Créer le projet** : Vercel › Add New › Project › importer `CodeCrafters-221/learnity`.
    - **Root Directory** : `apps/web` (Vercel détecte le monorepo pnpm et installe depuis la racine).
    - Framework : Next.js. La commande de build vient de `apps/web/vercel.json`, ne pas la remplacer dans l'interface.
-   - **Node.js Version** : 24.x (Settings › General), comme `.nvmrc`.
+   - **Node.js Version** : 24.x (Settings › General), comme `.nvmrc`. Sans ce réglage, un nouveau projet Vercel prend la dernière version (Node 26) et `pnpm install` échoue avec `ERR_PNPM_UNSUPPORTED_ENGINE`.
    - Variable `ENABLE_EXPERIMENTAL_COREPACK=1` (tous les environnements) : Vercel utilise alors la version de pnpm fixée par `packageManager`.
 2. **Branche de production** : Settings › Git › Production Branch = `main`.
 3. **Relier Neon** : Vercel › Integrations › Marketplace › **Neon**, installer, choisir le projet Neon Learnity et le projet Vercel.
