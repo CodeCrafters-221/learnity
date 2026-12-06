@@ -1,5 +1,6 @@
 import type { SessionUser } from "../accounts/auth-gateway";
 import { assertAdmin } from "../accounts/policies";
+import type { AuditLog } from "../shared/audit.repository";
 import { NotFoundError, ValidationError } from "../shared/errors";
 import { slugify } from "../shared/slug";
 import { getPublicationChecklist } from "./policies";
@@ -13,54 +14,169 @@ import {
   type CategoryNode,
   type ChecklistItem,
   type CourseDraftInput,
+  type MoveDirection,
   type Tag,
   type TagInput,
 } from "./schemas";
 
 export type CatalogService = ReturnType<typeof createCatalogService>;
 
-export function createCatalogService(repo: CatalogRepository) {
+export type CatalogDeps = { repo: CatalogRepository; audit: AuditLog };
+
+export function createCatalogService({ repo, audit }: CatalogDeps) {
   /** Slug choisi, ou calculé depuis le nom ; refusé s'il est déjà pris. */
   async function resolveSlug(
     explicit: string | undefined,
     name: string,
     isTaken: (slug: string) => Promise<boolean>,
+    takenMessage = "Cette adresse est déjà utilisée par un cours ou une catégorie.",
   ): Promise<string> {
     const parsed = slugSchema.safeParse(explicit ?? slugify(name));
     if (!parsed.success) {
       throw new ValidationError("Choisis une adresse (slug) d'au moins 2 caractères.", "slug");
     }
-    if (await isTaken(parsed.data)) {
+    if (await isTaken(parsed.data)) throw new ValidationError(takenMessage, "slug");
+    return parsed.data;
+  }
+
+  /** Le parent d'une technologie doit être un domaine : l'arbre a deux niveaux au plus. */
+  async function checkParent(parentId: string | null, categoryId?: string): Promise<void> {
+    if (!parentId) return;
+    if (parentId === categoryId) {
+      throw new ValidationError("Une catégorie ne peut pas se ranger dans elle-même.", "parentId");
+    }
+    const parent = await repo.findCategory(parentId);
+    if (!parent) throw new ValidationError("Ce domaine n'existe pas.", "parentId");
+    if (parent.parentId !== null) {
       throw new ValidationError(
-        "Cette adresse est déjà utilisée par un cours ou une catégorie.",
-        "slug",
+        "Une technologie se range dans un domaine, pas dans une autre technologie.",
+        "parentId",
       );
     }
-    return parsed.data;
+  }
+
+  async function findCategoryOrThrow(id: string): Promise<CategoryRow> {
+    const category = await repo.findCategory(id);
+    if (!category) throw new NotFoundError("category");
+    return category;
+  }
+
+  /** Position suivante dans une fratrie : la nouvelle catégorie va en dernier. */
+  async function nextPosition(parentId: string | null): Promise<number> {
+    const siblings = (await repo.listCategories()).filter((c) => c.parentId === parentId);
+    return siblings.reduce((max, c) => Math.max(max, c.position + 1), 0);
   }
 
   return {
     /** CAT-01 : arbre domaine › technologie, trié par position puis par nom. */
     async getCategoryTree(): Promise<CategoryNode[]> {
-      return buildCategoryTree(await repo.listCategories());
+      const [rows, counts] = await Promise.all([
+        repo.listCategories(),
+        repo.countCoursesByCategory(),
+      ]);
+      return buildCategoryTree(rows, counts);
     },
 
     /** ADM-08 : un domaine, ou une technologie rattachée à un domaine (deux niveaux au plus). */
     async createCategory(actor: SessionUser | null, input: CategoryInput): Promise<{ id: string }> {
       assertAdmin(actor);
       const data = categoryInputSchema.parse(input);
-      if (data.parentId) {
-        const parent = await repo.findCategory(data.parentId);
-        if (!parent) throw new ValidationError("Ce domaine n'existe pas.", "parentId");
-        if (parent.parentId !== null) {
+      await checkParent(data.parentId);
+      const slug = await resolveSlug(data.slug, data.name, (s) => repo.isPathSlugTaken(s));
+      const category = { ...data, slug, position: await nextPosition(data.parentId) };
+      const { id } = await repo.insertCategory(category);
+      await audit.record({
+        actorId: actor.id,
+        action: "category.created",
+        targetType: "category",
+        targetId: id,
+        data: { name: category.name, slug, parentId: category.parentId },
+      });
+      return { id };
+    },
+
+    /**
+     * ADM-08 : renommer, changer de domaine, de teinte, de glyphe ou d'adresse. Changer le slug
+     * change l'URL publique (`/cours/[x]`) : c'est journalisé.
+     */
+    async updateCategory(
+      actor: SessionUser | null,
+      id: string,
+      input: CategoryInput,
+    ): Promise<void> {
+      assertAdmin(actor);
+      const current = await findCategoryOrThrow(id);
+      const data = categoryInputSchema.parse(input);
+      await checkParent(data.parentId, id);
+      if (data.parentId !== null && current.parentId === null) {
+        const hasChildren = (await repo.listCategories()).some((c) => c.parentId === id);
+        if (hasChildren) {
           throw new ValidationError(
-            "Une technologie se range dans un domaine, pas dans une autre technologie.",
+            "Ce domaine contient des technologies : déplace-les avant d'en faire une technologie.",
             "parentId",
           );
         }
       }
-      const slug = await resolveSlug(data.slug, data.name, repo.isPathSlugTaken);
-      return repo.insertCategory({ ...data, slug });
+      const slug = await resolveSlug(data.slug ?? current.slug, data.name, (s) =>
+        repo.isPathSlugTaken(s, { categoryId: id }),
+      );
+      const position =
+        data.parentId === current.parentId ? current.position : await nextPosition(data.parentId);
+      await repo.updateCategory(id, { ...data, slug, position });
+      await audit.record({
+        actorId: actor.id,
+        action: "category.updated",
+        targetType: "category",
+        targetId: id,
+        data: {
+          before: { name: current.name, slug: current.slug, parentId: current.parentId },
+          after: { name: data.name, slug, parentId: data.parentId },
+        },
+      });
+    },
+
+    /** ADM-08 : monte ou descend une catégorie parmi ses sœurs (boutons accessibles au clavier). */
+    async moveCategory(
+      actor: SessionUser | null,
+      id: string,
+      direction: MoveDirection,
+    ): Promise<void> {
+      assertAdmin(actor);
+      const current = await findCategoryOrThrow(id);
+      const siblings = (await repo.listCategories()).filter((c) => c.parentId === current.parentId);
+      const index = siblings.findIndex((c) => c.id === id);
+      const target = direction === "up" ? index - 1 : index + 1;
+      if (target < 0 || target >= siblings.length) return;
+      const reordered = [...siblings];
+      [reordered[index], reordered[target]] = [siblings[target] as CategoryRow, current];
+      // On renumérote toute la fratrie : des positions égales (saisies à la main) se départagent.
+      await repo.setCategoryPositions(reordered.map((c, position) => ({ id: c.id, position })));
+    },
+
+    /** ADM-08 : seule une catégorie vide (sans technologie ni cours) se supprime. */
+    async deleteCategory(actor: SessionUser | null, id: string): Promise<void> {
+      assertAdmin(actor);
+      const current = await findCategoryOrThrow(id);
+      const [rows, counts] = await Promise.all([
+        repo.listCategories(),
+        repo.countCoursesByCategory(),
+      ]);
+      if (rows.some((c) => c.parentId === id)) {
+        throw new ValidationError("Ce domaine contient des technologies : supprime-les d'abord.");
+      }
+      if ((counts[id] ?? 0) > 0) {
+        throw new ValidationError(
+          "Des cours sont rangés dans cette catégorie : déplace-les avant de la supprimer.",
+        );
+      }
+      await repo.deleteCategory(id);
+      await audit.record({
+        actorId: actor.id,
+        action: "category.deleted",
+        targetType: "category",
+        targetId: id,
+        data: { name: current.name, slug: current.slug, parentId: current.parentId },
+      });
     },
 
     listTags(): Promise<Tag[]> {
@@ -70,8 +186,36 @@ export function createCatalogService(repo: CatalogRepository) {
     async createTag(actor: SessionUser | null, input: TagInput): Promise<{ id: string }> {
       assertAdmin(actor);
       const data = tagInputSchema.parse(input);
-      const slug = await resolveSlug(data.slug, data.name, repo.isTagSlugTaken);
-      return repo.insertTag({ name: data.name, slug });
+      const slug = await resolveSlug(
+        data.slug,
+        data.name,
+        (s) => repo.isTagSlugTaken(s),
+        "Ce tag existe déjà.",
+      );
+      const { id } = await repo.insertTag({ name: data.name, slug });
+      await audit.record({
+        actorId: actor.id,
+        action: "tag.created",
+        targetType: "tag",
+        targetId: id,
+        data: { name: data.name, slug },
+      });
+      return { id };
+    },
+
+    /** Le tag est retiré des cours qui le portent (course_tags en cascade). */
+    async deleteTag(actor: SessionUser | null, id: string): Promise<void> {
+      assertAdmin(actor);
+      const tag = await repo.findTag(id);
+      if (!tag) throw new NotFoundError("tag");
+      await repo.deleteTag(id);
+      await audit.record({
+        actorId: actor.id,
+        action: "tag.deleted",
+        targetType: "tag",
+        targetId: id,
+        data: { name: tag.name, slug: tag.slug },
+      });
     },
 
     /** ADM-03 : nouvelle formation en brouillon ; l'auteur en est le propriétaire. */
@@ -84,7 +228,7 @@ export function createCatalogService(repo: CatalogRepository) {
       if (!(await repo.findCategory(data.categoryId))) {
         throw new ValidationError("Cette catégorie n'existe pas.", "categoryId");
       }
-      const slug = await resolveSlug(data.slug, data.title, repo.isPathSlugTaken);
+      const slug = await resolveSlug(data.slug, data.title, (s) => repo.isPathSlugTaken(s));
       return repo.insertCourse({
         kind: "training",
         ownerId: actor.id,
@@ -107,9 +251,13 @@ export function createCatalogService(repo: CatalogRepository) {
   };
 }
 
-export function buildCategoryTree(rows: CategoryRow[]): CategoryNode[] {
+export function buildCategoryTree(
+  rows: CategoryRow[],
+  courseCounts: Record<string, number> = {},
+): CategoryNode[] {
   const node = ({ parentId: _parentId, ...row }: CategoryRow): CategoryNode => ({
     ...row,
+    courseCount: courseCounts[row.id] ?? 0,
     children: rows.filter((child) => child.parentId === row.id).map(node),
   });
   return rows.filter((row) => row.parentId === null).map(node);

@@ -32,6 +32,7 @@ export {
   coverTones,
   lessonTypes,
   MAX_PREVIEW_RANK,
+  moveDirections,
   tagInputSchema,
   type CategoryInput,
   type CategoryNode,
@@ -43,6 +44,7 @@ export {
   type CourseStatus,
   type CoverTone,
   type LessonType,
+  type MoveDirection,
   type Tag,
   type TagInput,
 } from "./catalog/schemas";

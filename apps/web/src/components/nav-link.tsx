@@ -11,6 +11,8 @@ type NavLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
   href: string;
   /** Classes ajoutées quand le lien mène à la page courante. */
   activeClassName?: string;
+  /** Actif seulement sur la page elle-même, pas sur ses sous-pages (ex. /admin). */
+  exact?: boolean;
 };
 
 /**
@@ -18,9 +20,9 @@ type NavLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
  * Les classes sont des chaînes, pas des fonctions : un Server Component ne peut pas passer
  * de fonction à un composant client.
  */
-export function NavLink({ href, className, activeClassName, ...props }: NavLinkProps) {
+export function NavLink({ href, className, activeClassName, exact, ...props }: NavLinkProps) {
   const pathname = usePathname();
-  const active = isActivePath(pathname, href);
+  const active = exact ? pathname === href : isActivePath(pathname, href);
   return (
     <Link
       href={href}

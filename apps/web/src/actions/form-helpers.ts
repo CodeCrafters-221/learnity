@@ -3,7 +3,7 @@ import "server-only";
 import { DomainError, ValidationError } from "@learnity/core";
 import type { z } from "zod";
 
-import type { FormState } from "@/features/auth/form-state";
+import type { FormState } from "@/components/form/form-state";
 import { fr } from "@/messages/fr";
 
 /** Erreurs Zod → une erreur par champ ; le dernier segment du chemin est le `name` du champ. */

@@ -26,6 +26,7 @@ export type CategoryRow = {
 };
 
 export type NewCategory = Omit<CategoryRow, "id">;
+export type CategoryPatch = Partial<NewCategory>;
 export type NewTag = Omit<Tag, "id">;
 export type NewCourse = {
   kind: CourseKind;
@@ -39,11 +40,22 @@ export type CatalogRepository = {
   listCategories(): Promise<CategoryRow[]>;
   findCategory(id: string): Promise<CategoryRow | null>;
   insertCategory(category: NewCategory): Promise<{ id: string }>;
+  updateCategory(id: string, patch: CategoryPatch): Promise<void>;
+  /** Réécrit l'ordre d'une fratrie en une transaction. */
+  setCategoryPositions(positions: { id: string; position: number }[]): Promise<void>;
+  deleteCategory(id: string): Promise<void>;
+  /** Nombre de cours (non supprimés) rangés dans chaque catégorie. */
+  countCoursesByCategory(): Promise<Record<string, number>>;
+  findTag(id: string): Promise<Tag | null>;
+  deleteTag(id: string): Promise<void>;
   listTags(): Promise<Tag[]>;
   isTagSlugTaken(slug: string): Promise<boolean>;
   insertTag(tag: NewTag): Promise<{ id: string }>;
   /** Un slug sert à `/cours/[x]` pour une catégorie comme pour un cours : il est unique entre les deux. */
-  isPathSlugTaken(slug: string): Promise<boolean>;
+  isPathSlugTaken(
+    slug: string,
+    except?: { categoryId?: string; courseId?: string },
+  ): Promise<boolean>;
   insertCourse(course: NewCourse): Promise<{ id: string }>;
   findCourseOutline(courseId: string): Promise<CourseOutline | null>;
 };
@@ -78,6 +90,45 @@ export function createCatalogRepository(db: Database): CatalogRepository {
       return row;
     },
 
+    async updateCategory(id, patch) {
+      await db.update(categories).set(patch).where(eq(categories.id, id));
+    },
+
+    async setCategoryPositions(positions) {
+      await db.transaction(async (tx) => {
+        for (const { id, position } of positions) {
+          await tx.update(categories).set({ position }).where(eq(categories.id, id));
+        }
+      });
+    },
+
+    async deleteCategory(id) {
+      await db.delete(categories).where(eq(categories.id, id));
+    },
+
+    async countCoursesByCategory() {
+      const rows = await db
+        .select({ categoryId: courses.categoryId, count: sql<number>`count(*)::int` })
+        .from(courses)
+        .where(isNull(courses.deletedAt))
+        .groupBy(courses.categoryId);
+      const counts: Record<string, number> = {};
+      for (const row of rows) if (row.categoryId) counts[row.categoryId] = row.count;
+      return counts;
+    },
+
+    async findTag(id) {
+      const [row] = await db
+        .select({ id: tags.id, name: tags.name, slug: tags.slug })
+        .from(tags)
+        .where(eq(tags.id, id));
+      return row ?? null;
+    },
+
+    async deleteTag(id) {
+      await db.delete(tags).where(eq(tags.id, id));
+    },
+
     listTags: () =>
       db
         .select({ id: tags.id, name: tags.name, slug: tags.slug })
@@ -95,11 +146,19 @@ export function createCatalogRepository(db: Database): CatalogRepository {
       return row;
     },
 
-    async isPathSlugTaken(slug) {
+    async isPathSlugTaken(slug, except = {}) {
       // Un cours supprimé (logiquement) garde son slug : l'ancienne URL ne doit pas changer de cible.
+      const exceptCategory = except.categoryId ?? null;
+      const exceptCourse = except.courseId ?? null;
       const [row] = await db.execute<{ taken: boolean }>(sql`
-        select exists (select 1 from ${categories} where ${categories.slug} = ${slug})
-            or exists (select 1 from ${courses} where ${courses.slug} = ${slug}) as taken`);
+        select exists (
+                 select 1 from ${categories}
+                 where ${categories.slug} = ${slug}
+                   and (${exceptCategory}::uuid is null or ${categories.id} <> ${exceptCategory}::uuid))
+            or exists (
+                 select 1 from ${courses}
+                 where ${courses.slug} = ${slug}
+                   and (${exceptCourse}::uuid is null or ${courses.id} <> ${exceptCourse}::uuid)) as taken`);
       return row?.taken === true;
     },
 

@@ -48,9 +48,11 @@ export const categoryInputSchema = z.object({
     .min(1, "Choisis un glyphe.")
     .max(4, "4 caractères maximum.")
     .default("</>"),
-  position: z.coerce.number().int().min(0).default(0),
 });
 export type CategoryInput = z.input<typeof categoryInputSchema>;
+
+export const moveDirections = ["up", "down"] as const;
+export type MoveDirection = (typeof moveDirections)[number];
 
 export const tagInputSchema = z.object({
   name: z.string().trim().min(1, "Saisis un nom.").max(40, "40 caractères maximum."),
@@ -73,6 +75,8 @@ export type CategoryNode = {
   tone: CoverTone;
   glyph: string;
   position: number;
+  /** Cours (non supprimés) rangés directement dans cette catégorie. */
+  courseCount: number;
   children: CategoryNode[];
 };
 

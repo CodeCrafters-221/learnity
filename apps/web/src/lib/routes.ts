@@ -1,6 +1,8 @@
 // URLs de l'application, en français (AGENTS.md). Un seul endroit à modifier si une URL change.
 export const routes = {
   home: "/",
+  // CAT-05 : URL canonique du catalogue ; /formations y redirige (bloc catalogue public).
+  catalog: "/cours",
   formations: "/formations",
   renforcement: "/renforcement",
   mySemester: "/renforcement/mon-semestre",
@@ -19,6 +21,7 @@ export const routes = {
   courses: "/mes-cours",
   profile: "/profil",
   admin: "/admin",
+  adminCategories: "/admin/categories",
 } as const;
 
 /** Lien actif : la page elle-même ou une de ses sous-pages (/renforcement/… pour /renforcement). */

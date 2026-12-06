@@ -60,7 +60,7 @@ export class AccessDeniedError extends DomainError {
 /** Ressource introuvable, ou supprimée : on ne dit pas laquelle des deux. */
 export class NotFoundError extends DomainError {
   readonly code = "not_found";
-  constructor(readonly resource: "course" | "category" | "chapter" | "lesson") {
+  constructor(readonly resource: "course" | "category" | "tag" | "chapter" | "lesson") {
     super("Cet élément n'existe pas ou a été supprimé.");
   }
 }

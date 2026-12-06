@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../lib/cn";
 
-export const buttonVariants = cva(
+const buttonClasses = cva(
   [
     "inline-flex items-center justify-center gap-2 rounded-md border-[1.5px] border-transparent whitespace-nowrap",
     "cursor-pointer font-sans text-label no-underline select-none",
@@ -39,7 +39,17 @@ export const buttonVariants = cva(
   },
 );
 
-export type ButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonVariants>;
+type ButtonVariantProps = VariantProps<typeof buttonClasses>;
+
+/**
+ * Classes d'un bouton, fusionnées par `cn` : sans fusion, `border-transparent` de la base et la
+ * bordure d'un variant (`secondary`) arrivent ensemble et la première l'emporte dans le CSS.
+ */
+export function buttonVariants(props?: ButtonVariantProps): string {
+  return cn(buttonClasses(props));
+}
+
+export type ButtonProps = ComponentProps<"button"> & ButtonVariantProps;
 
 /**
  * Bouton d'action. Pour un lien qui doit ressembler à un bouton, ne pas imbriquer :

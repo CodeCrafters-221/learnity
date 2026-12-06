@@ -4,10 +4,9 @@ import { Alert, AlertDescription, AlertTitle, Button } from "@learnity/ui";
 import { useActionState } from "react";
 
 import { resendVerificationAction, signOutAction } from "@/actions/auth";
+import { initialFormState } from "@/components/form/form-state";
+import { SubmitButton } from "@/components/form/submit-button";
 import { fr } from "@/messages/fr";
-
-import { initialFormState } from "./form-state";
-import { SubmitButton } from "./submit-button";
 
 /** AUTH-02 : bandeau « Confirme ton e-mail » avec renvoi du lien. */
 export function VerifyEmailBanner({ email }: { email: string }) {
