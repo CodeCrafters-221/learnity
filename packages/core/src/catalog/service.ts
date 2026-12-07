@@ -5,8 +5,10 @@ import { NotFoundError, ValidationError } from "../shared/errors";
 import { slugify } from "../shared/slug";
 import { getPublicationChecklist, isPublishable } from "./policies";
 import type { CatalogRepository, CategoryRow } from "./repository";
+import { createStructureMethods } from "./structure";
 import {
   categoryInputSchema,
+  categoryOrderSchema,
   courseDraftSchema,
   courseUpdateSchema,
   slugSchema,
@@ -19,7 +21,7 @@ import {
   type CourseListItem,
   type CourseStatusFilter,
   type CourseUpdateInput,
-  type MoveDirection,
+  type StructureChapter,
   type Tag,
   type TagInput,
 } from "./schemas";
@@ -84,7 +86,43 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
     return siblings.reduce((max, c) => Math.max(max, c.position + 1), 0);
   }
 
+  /**
+   * Tags saisis en texte (« react, hooks ») → identifiants. Un tag inconnu est créé et journalisé ;
+   * deux noms qui donnent la même adresse ne comptent qu'une fois.
+   */
+  async function resolveTagNames(actorId: string, names: string[]): Promise<string[]> {
+    // Tout vérifier avant de créer quoi que ce soit : une saisie refusée ne laisse aucun tag.
+    const wanted = names.map((name) => ({ name, slug: slugify(name) }));
+    const invalid = wanted.find(({ slug }) => !slugSchema.safeParse(slug).success);
+    if (invalid) {
+      throw new ValidationError(
+        `« ${invalid.name} » n'est pas un tag valide : 2 lettres ou chiffres au moins.`,
+        "tags",
+      );
+    }
+    const bySlug = new Map((await repo.listTags()).map((tag) => [tag.slug, tag.id]));
+    const ids: string[] = [];
+    for (const { name, slug } of wanted) {
+      let id = bySlug.get(slug);
+      if (!id) {
+        ({ id } = await repo.insertTag({ name, slug }));
+        bySlug.set(slug, id);
+        await audit.record({
+          actorId,
+          action: "tag.created",
+          targetType: "tag",
+          targetId: id,
+          data: { name, slug },
+        });
+      }
+      if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
+  }
+
   return {
+    ...createStructureMethods({ repo, audit }),
+
     /** CAT-01 : arbre domaine › technologie, trié par position puis par nom. */
     async getCategoryTree(): Promise<CategoryNode[]> {
       const [rows, counts] = await Promise.all([
@@ -152,22 +190,28 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
       });
     },
 
-    /** ADM-08 : monte ou descend une catégorie parmi ses sœurs (boutons accessibles au clavier). */
-    async moveCategory(
+    /**
+     * ADM-08 : ordre d'une fratrie après un glisser-déposer (domaines entre eux, ou technologies
+     * d'un même domaine). L'ordre envoyé doit contenir exactement les sœurs actuelles.
+     */
+    async reorderCategories(
       actor: SessionUser | null,
-      id: string,
-      direction: MoveDirection,
+      parentId: string | null,
+      orderedIds: string[],
     ): Promise<void> {
       assertAdmin(actor);
-      const current = await findCategoryOrThrow(id);
-      const siblings = (await repo.listCategories()).filter((c) => c.parentId === current.parentId);
-      const index = siblings.findIndex((c) => c.id === id);
-      const target = direction === "up" ? index - 1 : index + 1;
-      if (target < 0 || target >= siblings.length) return;
-      const reordered = [...siblings];
-      [reordered[index], reordered[target]] = [siblings[target] as CategoryRow, current];
-      // On renumérote toute la fratrie : des positions égales (saisies à la main) se départagent.
-      await repo.setCategoryPositions(reordered.map((c, position) => ({ id: c.id, position })));
+      const ids = categoryOrderSchema.parse(orderedIds);
+      const siblings = (await repo.listCategories()).filter((c) => c.parentId === parentId);
+      if (
+        ids.length !== siblings.length ||
+        new Set(ids).size !== ids.length ||
+        !siblings.every((c) => ids.includes(c.id))
+      ) {
+        throw new ValidationError(
+          "Les catégories ont changé entre-temps : recharge la page et recommence.",
+        );
+      }
+      await repo.setCategoryPositions(ids.map((id, position) => ({ id, position })));
     },
 
     /** ADM-08 : seule une catégorie vide (sans technologie ni cours) se supprime. */
@@ -268,12 +312,20 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
     async getCourseForEdit(
       actor: SessionUser | null,
       courseId: string,
-    ): Promise<{ course: CourseForEdit; checklist: ChecklistItem[] }> {
+    ): Promise<{
+      course: CourseForEdit;
+      checklist: ChecklistItem[];
+      structure: StructureChapter[];
+    }> {
       assertAdmin(actor);
       const course = await findCourseOrThrow(courseId);
       const outline = await repo.findCourseOutline(courseId);
       if (!outline) throw new NotFoundError("course");
-      return { course, checklist: getPublicationChecklist(outline) };
+      return {
+        course,
+        checklist: getPublicationChecklist(outline),
+        structure: outline.chapters,
+      };
     },
 
     /**
@@ -290,11 +342,6 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
       const data = courseUpdateSchema.parse(input);
       if (!(await repo.findCategory(data.categoryId))) {
         throw new ValidationError("Cette catégorie n'existe pas.", "categoryId");
-      }
-      const tagIds = [...new Set(data.tagIds)];
-      const known = new Set((await repo.listTags()).map((tag) => tag.id));
-      if (tagIds.some((id) => !known.has(id))) {
-        throw new ValidationError("Un des tags choisis n'existe plus.", "tagIds");
       }
       const slug = await resolveSlug(data.slug ?? current.slug, data.title, (s) =>
         repo.isPathSlugTaken(s, { courseId }),
@@ -318,6 +365,8 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
           );
         }
       }
+      // En dernier : un tag n'est créé que si la modification est acceptée.
+      const tagIds = await resolveTagNames(actor.id, data.tags);
       await repo.updateCourse(courseId, patch, tagIds);
       await audit.record({
         actorId: actor.id,

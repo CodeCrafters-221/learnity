@@ -31,7 +31,7 @@ export const lessonType = pgEnum("lesson_type", ["video", "text"]);
 export const resourceKind = pgEnum("resource_kind", ["pdf", "source_code", "link"]);
 // Teintes de couverture du composant `CourseCover` (aplat + glyphe, jamais de photo) : des noms
 // de tokens, jamais un hexadécimal.
-export const coverTone = pgEnum("cover_tone", ["ink", "paper", "declic"]);
+export const coverTone = pgEnum("cover_tone", ["ink", "paper", "declic", "highlight"]);
 export const mediaKind = pgEnum("media_kind", ["video", "image", "file"]);
 export const mediaStatus = pgEnum("media_status", ["pending", "processing", "ready", "failed"]);
 

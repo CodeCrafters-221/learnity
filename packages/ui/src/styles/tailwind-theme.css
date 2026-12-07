@@ -29,6 +29,8 @@
   --color-inverse-line: var(--inverse-line);
   --color-inverse-surface: var(--inverse-surface);
   --color-inverse-accent: var(--inverse-accent);
+  --color-inverse-success: var(--inverse-success);
+  --color-inverse-success-soft: var(--inverse-success-soft);
 }
 
 /* Valeurs directes : Tailwind les expose en variables (--radius-md…) et les utilitaires y renvoient. */

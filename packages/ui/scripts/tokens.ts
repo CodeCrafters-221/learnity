@@ -30,6 +30,8 @@ const INVERSE_ALIASES: Record<string, string> = {
   "inverse-line": "line",
   "inverse-surface": "surface",
   "inverse-accent": "on-declic-soft",
+  "inverse-success": "success",
+  "inverse-success-soft": "success-soft",
 };
 
 // next/font expose chaque police dans une variable ; le nom de famille de tokens.json sert de repli.

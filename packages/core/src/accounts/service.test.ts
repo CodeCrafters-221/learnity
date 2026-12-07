@@ -58,7 +58,10 @@ function setup(
     getProfileSummary: vi.fn(async () => null),
     ...overrides.academic,
   };
-  const users = { deleteJustCreatedUser: vi.fn(async () => undefined) };
+  const users = {
+    deleteJustCreatedUser: vi.fn(async () => undefined),
+    countStudentsCreatedSince: vi.fn(async () => 7),
+  };
   const counts = new Map<string, number>();
   const rateLimiter = createRateLimiter({
     hit: async (key) => {
@@ -222,5 +225,26 @@ describe("session", () => {
       { email: "awa@exemple.sn", callbackURL: "/verifier-email" },
       ctx,
     );
+  });
+});
+
+describe("ADM-02 indicators", () => {
+  const admin: SessionUser = {
+    id: "admin-1",
+    name: "Admin",
+    email: "admin@learnity.test",
+    emailVerified: true,
+    role: "admin",
+    deletedAt: null,
+  };
+
+  it("ADM-02 counts new sign-ups since the start of the period, for an admin only", async () => {
+    const { service, users } = setup();
+    const since = new Date("2026-11-07T00:00:00Z");
+    await expect(service.countNewSignups(admin, since)).resolves.toBe(7);
+    expect(users.countStudentsCreatedSince).toHaveBeenCalledWith(since);
+    await expect(
+      service.countNewSignups({ ...admin, role: "student" }, since),
+    ).rejects.toMatchObject({ reason: "admin_required" });
   });
 });

@@ -15,6 +15,13 @@
       "when": 1796495045711,
       "tag": "0001_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796681487774,
+      "tag": "0002_cover_tone_highlight",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import type { AcademicService } from "../academic/service";
 import { rateLimitRules, type RateLimiter } from "../shared/rate-limit";
 import type { AuthGateway, RequestContext, SessionUser } from "./auth-gateway";
-import { isActiveUser } from "./policies";
+import { assertAdmin, isActiveUser } from "./policies";
 import type { UsersRepository } from "./repository";
 import type { SignInInput, SignUpInput } from "./schemas";
 
@@ -23,6 +23,12 @@ export function createAccountsService(deps: AccountsDeps) {
   const { gateway, academic, users, rateLimiter, urls } = deps;
 
   return {
+    /** ADM-02 : « Nouveaux inscrits » de la période choisie dans les indicateurs. */
+    async countNewSignups(actor: SessionUser | null, since: Date): Promise<number> {
+      assertAdmin(actor);
+      return users.countStudentsCreatedSince(since);
+    },
+
     /**
      * AUTH-01 + REN-01 : crée le compte et, pour un étudiant, son profil académique.
      * Le choix académique est vérifié AVANT la création du compte ; si l'enregistrement du profil

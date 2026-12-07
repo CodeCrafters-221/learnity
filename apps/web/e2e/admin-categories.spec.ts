@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { demo, signIn, useFreshIp } from "./fixtures";
+import { demo, keyboardMove, signIn, useFreshIp } from "./fixtures";
 
 // ADM-08 : arbre des catégories et tags. Les tests tournent en parallèle (desktop et 390 px) sur
 // la même base : chacun crée ses propres catégories avec un suffixe unique, puis les supprime.
@@ -10,12 +10,12 @@ const unique = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4
 const tree = (page: Page) => page.getByRole("region", { name: "Arbre des catégories" });
 const panel = (page: Page) => page.locator("section[aria-labelledby='categorie-panneau-titre']");
 
-/** Noms des catégories de l'arbre, dans l'ordre d'affichage. */
+/** Noms des catégories de l'arbre, dans l'ordre d'affichage (lus sur les poignées ⋮⋮). */
 async function treeNames(page: Page): Promise<string[]> {
   return tree(page)
-    .locator("li > div")
-    .evaluateAll((rows) =>
-      rows.map((row) => row.querySelector("span.text-body")?.textContent?.trim() ?? ""),
+    .getByRole("button", { name: /^Déplacer / })
+    .evaluateAll((handles) =>
+      handles.map((handle) => handle.getAttribute("aria-label")?.replace(/^Déplacer /, "") ?? ""),
     );
 }
 
@@ -51,7 +51,7 @@ test.describe("ADM-08 categories and tags admin", () => {
   });
 
   test("ADM-08 shows the seeded tree and tags, accessibly and within 390 px", async ({ page }) => {
-    await expect(page.getByRole("heading", { level: 1, name: "Catégories et tags" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Catégories" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Administration" })).toBeVisible();
     await expect(tree(page).getByText("Développement web", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Supprimer le tag HTML" })).toBeVisible();
@@ -67,6 +67,8 @@ test.describe("ADM-08 categories and tags admin", () => {
   });
 
   test("ADM-08 creates, reorders, edits and deletes categories", async ({ page }) => {
+    // Trois créations, un déplacement, un renommage et trois suppressions sur la base distante.
+    test.setTimeout(90_000);
     const id = unique();
     const domain = `E2E domaine ${id}`;
     const first = `E2E techno A ${id}`;
@@ -76,28 +78,22 @@ test.describe("ADM-08 categories and tags admin", () => {
     await createCategory(page, first, domain);
     await createCategory(page, second, domain);
 
-    // Monter B : il passe devant A dans son domaine.
+    // Glisser-déposer au clavier (poignée ⋮⋮, Espace, flèche, Espace) : B passe devant A.
     let names = await treeNames(page);
     expect(names.indexOf(second)).toBe(names.indexOf(first) + 1);
-    await page.getByRole("button", { name: `Monter ${second}` }).click();
+    await keyboardMove(page, `Déplacer ${second}`, "ArrowUp");
     await expect
       .poll(async () => (await treeNames(page)).indexOf(second))
       .toBe(names.indexOf(first));
+    // L'ordre est enregistré : il tient après rechargement.
+    await page.reload();
     names = await treeNames(page);
     expect(names.indexOf(first)).toBe(names.indexOf(second) + 1);
 
-    // CAT-05 : un slug déjà pris (par la technologie React du seed) est refusé.
     await openEdit(page, first);
-    await panel(page).getByLabel("Adresse (slug)").fill("react");
-    await panel(page).getByRole("button", { name: "Enregistrer" }).click();
-    await expect(
-      panel(page).getByText("Cette adresse est déjà utilisée par un cours ou une catégorie."),
-    ).toBeVisible();
-
     // Renommer : le panneau se ferme et l'arbre affiche le nouveau nom.
     const renamed = `${first} renommée`;
     await panel(page).getByLabel("Nom").fill(renamed);
-    await panel(page).getByLabel("Adresse (slug)").fill("");
     await panel(page).getByRole("button", { name: "Enregistrer" }).click();
     await expect(page).toHaveURL(/\/admin\/categories$/);
     await expect(tree(page).getByText(renamed, { exact: true })).toBeVisible();
@@ -126,15 +122,17 @@ test.describe("ADM-08 categories and tags admin", () => {
 
   test("ADM-08 adds a tag, refuses a duplicate and removes it", async ({ page }) => {
     const name = `E2E tag ${unique()}`;
-    const input = page.getByLabel("Nouveau tag");
-    await input.fill(name);
-    await page.getByRole("button", { name: "Ajouter un tag" }).click();
+    await page.getByRole("button", { name: "+ Ajouter un tag" }).click();
+    await page.getByLabel("Nouveau tag").fill(name);
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.getByText("Tag ajouté.")).toBeVisible();
     await expect(page.getByRole("button", { name: `Supprimer le tag ${name}` })).toBeVisible();
 
-    await input.fill(name);
-    await page.getByRole("button", { name: "Ajouter un tag" }).click();
+    await page.getByRole("button", { name: "+ Ajouter un tag" }).click();
+    await page.getByLabel("Nouveau tag").fill(name);
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.getByText("Ce tag existe déjà.")).toBeVisible();
+    await page.getByRole("button", { name: "Annuler" }).click();
 
     await page.getByRole("button", { name: `Supprimer le tag ${name}` }).click();
     await expect(page.getByRole("button", { name: `Supprimer le tag ${name}` })).toHaveCount(0);

@@ -10,6 +10,7 @@ const coverVariants = cva("relative flex h-33 items-end overflow-hidden p-3.5", 
       ink: "bg-ink",
       paper: "bg-surface-sunken",
       declic: "bg-declic",
+      highlight: "bg-surligneur",
     },
   },
   defaultVariants: { tone: "ink" },
@@ -18,8 +19,13 @@ const coverVariants = cva("relative flex h-33 items-end overflow-hidden p-3.5", 
 // Sélecteur de variante U+FE0E : force le rendu texte d'un glyphe comme ⚛ (jamais d'emoji).
 const TEXT_PRESENTATION = String.fromCharCode(0xfe0e);
 
-const glyphColor = { ink: "text-declic", paper: "text-ink", declic: "text-ink" } as const;
-const badgeVariant = { ink: "declic", paper: "ink", declic: "ink" } as const;
+const glyphColor = {
+  ink: "text-declic",
+  paper: "text-ink",
+  declic: "text-ink",
+  highlight: "text-ink",
+} as const;
+const badgeVariant = { ink: "declic", paper: "ink", declic: "ink", highlight: "ink" } as const;
 
 export type CourseCoverProps = ComponentProps<"div"> &
   VariantProps<typeof coverVariants> & {

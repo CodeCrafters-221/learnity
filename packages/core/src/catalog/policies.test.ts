@@ -25,17 +25,22 @@ const readyCourse = (overrides: Partial<CourseOutline> = {}): CourseOutline => (
   objectives: ["Créer un composant"],
   chapters: [
     {
+      id: "chapter-1",
       title: "Premiers pas",
       lessons: [
         {
+          id: "lesson-1",
           title: "Intro",
+          xpReward: 10,
           type: "video",
           previewRank: 1,
           hasReadyVideo: true,
           hasTextContent: false,
         },
         {
+          id: "lesson-2",
           title: "JSX",
+          xpReward: 10,
           type: "text",
           previewRank: null,
           hasReadyVideo: false,
@@ -78,7 +83,7 @@ describe("ADM-03 publication checklist", () => {
 
   it("ADM-03 requires every chapter to have a lesson", () => {
     const course = readyCourse();
-    course.chapters.push({ title: "Vide", lessons: [] });
+    course.chapters.push({ id: "chapter-2", title: "Vide", lessons: [] });
     expect(undone(course)).toEqual(["chapters"]);
   });
 
