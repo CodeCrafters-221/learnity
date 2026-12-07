@@ -22,7 +22,14 @@ export const routes = {
   profile: "/profil",
   admin: "/admin",
   adminCategories: "/admin/categories",
+  adminCourses: "/admin/cours",
+  adminNewCourse: "/admin/cours/nouveau",
 } as const;
+
+/** Éditeur d'une formation dans l'admin (ADM-03). */
+export function adminCoursePath(courseId: string): string {
+  return `${routes.adminCourses}/${courseId}`;
+}
 
 /** Lien actif : la page elle-même ou une de ses sous-pages (/renforcement/… pour /renforcement). */
 export function isActivePath(pathname: string, href: string): boolean {

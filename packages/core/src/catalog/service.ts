@@ -3,17 +3,22 @@ import { assertAdmin } from "../accounts/policies";
 import type { AuditLog } from "../shared/audit.repository";
 import { NotFoundError, ValidationError } from "../shared/errors";
 import { slugify } from "../shared/slug";
-import { getPublicationChecklist } from "./policies";
+import { getPublicationChecklist, isPublishable } from "./policies";
 import type { CatalogRepository, CategoryRow } from "./repository";
 import {
   categoryInputSchema,
   courseDraftSchema,
+  courseUpdateSchema,
   slugSchema,
   tagInputSchema,
   type CategoryInput,
   type CategoryNode,
   type ChecklistItem,
   type CourseDraftInput,
+  type CourseForEdit,
+  type CourseListItem,
+  type CourseStatusFilter,
+  type CourseUpdateInput,
   type MoveDirection,
   type Tag,
   type TagInput,
@@ -21,9 +26,14 @@ import {
 
 export type CatalogService = ReturnType<typeof createCatalogService>;
 
-export type CatalogDeps = { repo: CatalogRepository; audit: AuditLog };
+export type CatalogDeps = {
+  repo: CatalogRepository;
+  audit: AuditLog;
+  /** Horloge injectable pour les tests (dates de publication et de suppression). */
+  now?: () => Date;
+};
 
-export function createCatalogService({ repo, audit }: CatalogDeps) {
+export function createCatalogService({ repo, audit, now = () => new Date() }: CatalogDeps) {
   /** Slug choisi, ou calculé depuis le nom ; refusé s'il est déjà pris. */
   async function resolveSlug(
     explicit: string | undefined,
@@ -59,6 +69,13 @@ export function createCatalogService({ repo, audit }: CatalogDeps) {
     const category = await repo.findCategory(id);
     if (!category) throw new NotFoundError("category");
     return category;
+  }
+
+  async function findCourseOrThrow(courseId: string): Promise<CourseForEdit> {
+    const course = await repo.findCourseForEdit(courseId);
+    // Le renforcement a son propre back-office (sprint 4) : on ne l'ouvre pas ici.
+    if (!course || course.kind !== "training") throw new NotFoundError("course");
+    return course;
   }
 
   /** Position suivante dans une fratrie : la nouvelle catégorie va en dernier. */
@@ -235,6 +252,143 @@ export function createCatalogService({ repo, audit }: CatalogDeps) {
         title: data.title,
         slug,
         categoryId: data.categoryId,
+      });
+    },
+
+    /** ADM-03 : liste des formations de l'admin, filtrable par statut. */
+    async listCourses(
+      actor: SessionUser | null,
+      filter: CourseStatusFilter = "all",
+    ): Promise<CourseListItem[]> {
+      assertAdmin(actor);
+      return repo.listTrainingCourses(filter === "all" ? undefined : filter);
+    },
+
+    /** ADM-03 : le cours ouvert dans l'éditeur, avec sa liste « Avant de publier ». */
+    async getCourseForEdit(
+      actor: SessionUser | null,
+      courseId: string,
+    ): Promise<{ course: CourseForEdit; checklist: ChecklistItem[] }> {
+      assertAdmin(actor);
+      const course = await findCourseOrThrow(courseId);
+      const outline = await repo.findCourseOutline(courseId);
+      if (!outline) throw new NotFoundError("course");
+      return { course, checklist: getPublicationChecklist(outline) };
+    },
+
+    /**
+     * ADM-03 : informations et réglages. Un cours publié doit rester publiable : on refuse une
+     * modification qui viderait son résumé ou ses objectifs. Le prix et l'adresse sont journalisés.
+     */
+    async updateCourse(
+      actor: SessionUser | null,
+      courseId: string,
+      input: CourseUpdateInput,
+    ): Promise<void> {
+      assertAdmin(actor);
+      const current = await findCourseOrThrow(courseId);
+      const data = courseUpdateSchema.parse(input);
+      if (!(await repo.findCategory(data.categoryId))) {
+        throw new ValidationError("Cette catégorie n'existe pas.", "categoryId");
+      }
+      const tagIds = [...new Set(data.tagIds)];
+      const known = new Set((await repo.listTags()).map((tag) => tag.id));
+      if (tagIds.some((id) => !known.has(id))) {
+        throw new ValidationError("Un des tags choisis n'existe plus.", "tagIds");
+      }
+      const slug = await resolveSlug(data.slug ?? current.slug, data.title, (s) =>
+        repo.isPathSlugTaken(s, { courseId }),
+      );
+      const patch = {
+        title: data.title,
+        slug,
+        summary: data.summary,
+        categoryId: data.categoryId,
+        level: data.level,
+        format: data.format,
+        objectives: data.objectives,
+        prerequisites: data.prerequisites,
+        lifetimePrice: data.lifetimePrice,
+      };
+      if (current.status === "published") {
+        const outline = await repo.findCourseOutline(courseId);
+        if (outline && !isPublishable({ ...outline, ...patch })) {
+          throw new ValidationError(
+            "Ce cours est publié : il doit garder un titre, un résumé, une catégorie et au moins un objectif. Repasse-le en brouillon pour le modifier librement.",
+          );
+        }
+      }
+      await repo.updateCourse(courseId, patch, tagIds);
+      await audit.record({
+        actorId: actor.id,
+        action: "course.updated",
+        targetType: "course",
+        targetId: courseId,
+        data: {
+          before: {
+            title: current.title,
+            slug: current.slug,
+            lifetimePrice: current.lifetimePrice,
+          },
+          after: { title: patch.title, slug, lifetimePrice: patch.lifetimePrice },
+        },
+      });
+    },
+
+    /** ADM-03 : publication, seulement si toute la liste « Avant de publier » est cochée. */
+    async publishCourse(actor: SessionUser | null, courseId: string): Promise<void> {
+      assertAdmin(actor);
+      const course = await findCourseOrThrow(courseId);
+      if (course.status === "published") return;
+      const outline = await repo.findCourseOutline(courseId);
+      if (!outline || !isPublishable(outline)) {
+        throw new ValidationError(
+          "Ce cours n'est pas encore prêt : complète la liste « Avant de publier ».",
+        );
+      }
+      // La date de première publication est conservée si le cours repasse par le brouillon.
+      await repo.setCourseStatus(courseId, "published", course.publishedAt ?? now());
+      await audit.record({
+        actorId: actor.id,
+        action: "course.published",
+        targetType: "course",
+        targetId: courseId,
+        data: { title: course.title, slug: course.slug },
+      });
+    },
+
+    /** ADM-03 : retour au brouillon ; le cours disparaît du catalogue public. */
+    async unpublishCourse(actor: SessionUser | null, courseId: string): Promise<void> {
+      assertAdmin(actor);
+      const course = await findCourseOrThrow(courseId);
+      if (course.status === "draft") return;
+      await repo.setCourseStatus(courseId, "draft", course.publishedAt);
+      await audit.record({
+        actorId: actor.id,
+        action: "course.unpublished",
+        targetType: "course",
+        targetId: courseId,
+        data: { title: course.title, slug: course.slug },
+      });
+    },
+
+    /**
+     * ADM-03 : suppression logique (`deletedAt`), réservée aux brouillons. Le slug reste réservé :
+     * l'ancienne URL ne pourra pas désigner un autre cours.
+     */
+    async deleteCourse(actor: SessionUser | null, courseId: string): Promise<void> {
+      assertAdmin(actor);
+      const course = await findCourseOrThrow(courseId);
+      if (course.status === "published") {
+        throw new ValidationError("Repasse ce cours en brouillon avant de le supprimer.");
+      }
+      await repo.softDeleteCourse(courseId, now());
+      await audit.record({
+        actorId: actor.id,
+        action: "course.deleted",
+        targetType: "course",
+        targetId: courseId,
+        data: { title: course.title, slug: course.slug },
       });
     },
 

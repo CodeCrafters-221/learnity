@@ -1,9 +1,12 @@
 import {
+  alias,
   and,
   asc,
   categories,
   chapters,
   courses,
+  courseTags,
+  desc,
   eq,
   isNull,
   lessons,
@@ -13,7 +16,16 @@ import {
 } from "@learnity/db";
 
 import type { Database } from "../shared/database.repository";
-import type { CourseKind, CourseOutline, CoverTone, LessonType, Tag } from "./schemas";
+import type {
+  CourseForEdit,
+  CourseKind,
+  CourseListItem,
+  CourseOutline,
+  CourseStatus,
+  CoverTone,
+  LessonType,
+  Tag,
+} from "./schemas";
 
 export type CategoryRow = {
   id: string;
@@ -35,6 +47,19 @@ export type NewCourse = {
   slug: string;
   categoryId: string;
 };
+
+export type CoursePatch = Pick<
+  CourseForEdit,
+  | "title"
+  | "slug"
+  | "summary"
+  | "categoryId"
+  | "level"
+  | "format"
+  | "objectives"
+  | "prerequisites"
+  | "lifetimePrice"
+>;
 
 export type CatalogRepository = {
   listCategories(): Promise<CategoryRow[]>;
@@ -58,6 +83,13 @@ export type CatalogRepository = {
   ): Promise<boolean>;
   insertCourse(course: NewCourse): Promise<{ id: string }>;
   findCourseOutline(courseId: string): Promise<CourseOutline | null>;
+  /** Formations non supprimées, les plus récemment modifiées d'abord. */
+  listTrainingCourses(status?: CourseStatus): Promise<CourseListItem[]>;
+  findCourseForEdit(courseId: string): Promise<CourseForEdit | null>;
+  /** Met à jour le cours et remplace ses tags, en une transaction. */
+  updateCourse(courseId: string, patch: CoursePatch, tagIds: string[]): Promise<void>;
+  setCourseStatus(courseId: string, status: CourseStatus, publishedAt: Date | null): Promise<void>;
+  softDeleteCourse(courseId: string, at: Date): Promise<void>;
 };
 
 // Seul fichier du module qui parle à la base (AGENTS.md, règle 3).
@@ -220,6 +252,83 @@ export function createCatalogRepository(db: Database): CatalogRepository {
             })),
         })),
       };
+    },
+    async listTrainingCourses(status) {
+      const domains = alias(categories, "domains");
+      const rows = await db
+        .select({
+          id: courses.id,
+          title: courses.title,
+          slug: courses.slug,
+          status: courses.status,
+          format: courses.format,
+          categoryName: categories.name,
+          domainName: domains.name,
+          lifetimePrice: courses.lifetimePrice,
+          updatedAt: courses.updatedAt,
+          lessonCount: sql<number>`(select count(*)::int from ${lessons} where ${lessons.courseId} = ${courses.id})`,
+        })
+        .from(courses)
+        .leftJoin(categories, eq(categories.id, courses.categoryId))
+        .leftJoin(domains, eq(domains.id, categories.parentId))
+        .where(
+          and(
+            eq(courses.kind, "training"),
+            isNull(courses.deletedAt),
+            status ? eq(courses.status, status) : undefined,
+          ),
+        )
+        .orderBy(desc(courses.updatedAt));
+      return rows;
+    },
+
+    async findCourseForEdit(courseId) {
+      const [course] = await db
+        .select({
+          id: courses.id,
+          kind: courses.kind,
+          ownerId: courses.ownerId,
+          title: courses.title,
+          slug: courses.slug,
+          summary: courses.summary,
+          categoryId: courses.categoryId,
+          level: courses.level,
+          format: courses.format,
+          objectives: courses.objectives,
+          prerequisites: courses.prerequisites,
+          lifetimePrice: courses.lifetimePrice,
+          status: courses.status,
+          publishedAt: courses.publishedAt,
+          updatedAt: courses.updatedAt,
+          lessonCount: sql<number>`(select count(*)::int from ${lessons} where ${lessons.courseId} = ${courses.id})`,
+          totalDurationSec: sql<number>`(select coalesce(sum(${lessons.durationSec}), 0)::int from ${lessons} where ${lessons.courseId} = ${courses.id})`,
+        })
+        .from(courses)
+        .where(and(eq(courses.id, courseId), isNull(courses.deletedAt)));
+      if (!course) return null;
+      const tagRows = await db
+        .select({ tagId: courseTags.tagId })
+        .from(courseTags)
+        .where(eq(courseTags.courseId, courseId));
+      return { ...course, tagIds: tagRows.map((row) => row.tagId) };
+    },
+
+    async updateCourse(courseId, patch, tagIds) {
+      await db.transaction(async (tx) => {
+        await tx.update(courses).set(patch).where(eq(courses.id, courseId));
+        await tx.delete(courseTags).where(eq(courseTags.courseId, courseId));
+        if (tagIds.length > 0) {
+          await tx.insert(courseTags).values(tagIds.map((tagId) => ({ courseId, tagId })));
+        }
+      });
+    },
+
+    async setCourseStatus(courseId, status, publishedAt) {
+      await db.update(courses).set({ status, publishedAt }).where(eq(courses.id, courseId));
+    },
+
+    async softDeleteCourse(courseId, at) {
+      await db.update(courses).set({ deletedAt: at }).where(eq(courses.id, courseId));
     },
   };
 }

@@ -4,7 +4,7 @@ import type { SessionUser } from "../accounts/auth-gateway";
 import { AccessDeniedError, NotFoundError, ValidationError } from "../shared/errors";
 import type { AuditEntry } from "../shared/audit.repository";
 import type { CatalogRepository, CategoryRow, NewCourse } from "./repository";
-import type { Tag } from "./schemas";
+import type { CourseForEdit, CourseOutline, CourseUpdateInput, Tag } from "./schemas";
 import { createCatalogService } from "./service";
 
 const admin: SessionUser = {
@@ -22,6 +22,61 @@ const ids = {
   react: "00000000-0000-4000-8000-000000000002",
   mobile: "00000000-0000-4000-8000-000000000003",
   unknown: "00000000-0000-4000-8000-0000000000ff",
+  tag: "00000000-0000-4000-8000-000000000010",
+};
+
+type StoredCourse = CourseForEdit & {
+  deletedAt: Date | null;
+  chapters: CourseOutline["chapters"];
+};
+
+const clock = new Date("2026-12-07T10:00:00Z");
+
+/** Un brouillon vide, comme juste après « Nouveau cours ». */
+function storedCourse(
+  fields: Partial<StoredCourse> & Pick<StoredCourse, "id" | "title" | "slug">,
+): StoredCourse {
+  return {
+    kind: "training",
+    ownerId: "admin-1",
+    summary: "",
+    categoryId: ids.react,
+    level: "beginner",
+    format: "video",
+    objectives: [],
+    prerequisites: [],
+    lifetimePrice: null,
+    status: "draft",
+    publishedAt: null,
+    updatedAt: clock,
+    tagIds: [],
+    lessonCount: 0,
+    totalDurationSec: 0,
+    deletedAt: null,
+    chapters: [],
+    ...fields,
+  };
+}
+
+/** Le même cours, prêt à publier : résumé, objectif, un chapitre, une leçon d'aperçu rédigée. */
+const readyFields = {
+  summary: "Construis ta première interface avec React.",
+  objectives: ["Créer un composant"],
+  chapters: [
+    {
+      title: "Les bases",
+      lessons: [
+        {
+          title: "Ton premier composant",
+          type: "text" as const,
+          previewRank: 1,
+          hasReadyVideo: false,
+          hasTextContent: true,
+        },
+      ],
+    },
+  ],
+  lessonCount: 1,
 };
 
 // Catalogue en mémoire : Développement web › React, Développement mobile, un cours « react-debutant ».
@@ -55,17 +110,11 @@ function memoryRepo() {
       position: 0,
     },
   ];
-  let tags: Tag[] = [{ id: "tag-1", name: "TypeScript", slug: "typescript" }];
-  const courses: (NewCourse & { id: string })[] = [
-    {
-      id: "course-1",
-      kind: "training",
-      ownerId: "admin-1",
-      title: "React débutant",
-      slug: "react-debutant",
-      categoryId: ids.react,
-    },
+  let tags: Tag[] = [{ id: ids.tag, name: "TypeScript", slug: "typescript" }];
+  const courses: StoredCourse[] = [
+    storedCourse({ id: "course-1", title: "React débutant", slug: "react-debutant" }),
   ];
+  const live = (id: string) => courses.find((c) => c.id === id && c.deletedAt === null);
   const audits: AuditEntry[] = [];
   let next = 0;
   const sorted = () =>
@@ -91,7 +140,9 @@ function memoryRepo() {
     },
     countCoursesByCategory: async () => {
       const counts: Record<string, number> = {};
-      for (const c of courses) counts[c.categoryId] = (counts[c.categoryId] ?? 0) + 1;
+      for (const c of courses) {
+        if (c.categoryId) counts[c.categoryId] = (counts[c.categoryId] ?? 0) + 1;
+      }
       return counts;
     },
     findTag: async (id) => tags.find((t) => t.id === id) ?? null,
@@ -108,19 +159,58 @@ function memoryRepo() {
     isPathSlugTaken: async (slug, except = {}) =>
       categories.some((c) => c.slug === slug && c.id !== except.categoryId) ||
       courses.some((c) => c.slug === slug && c.id !== except.courseId),
-    insertCourse: async (course) => {
+    insertCourse: async (course: NewCourse) => {
       const id = `new-course-${++next}`;
-      courses.push({ ...course, id });
+      courses.push(storedCourse({ ...course, id }));
       return { id };
     },
-    findCourseOutline: async () => null,
+    findCourseOutline: async (id) => {
+      const course = live(id);
+      return course ? { ...course, academicUnitId: null } : null;
+    },
+    listTrainingCourses: async (status) =>
+      courses
+        .filter((c) => c.deletedAt === null && (!status || c.status === status))
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          slug: c.slug,
+          status: c.status,
+          format: c.format,
+          categoryName: null,
+          domainName: null,
+          lessonCount: c.lessonCount,
+          lifetimePrice: c.lifetimePrice,
+          updatedAt: c.updatedAt,
+        })),
+    findCourseForEdit: async (id) => {
+      const course = live(id);
+      return course ? { ...course } : null;
+    },
+    updateCourse: async (id, patch, tagIds) => {
+      const course = live(id);
+      if (course) Object.assign(course, patch, { tagIds });
+    },
+    setCourseStatus: async (id, status, publishedAt) => {
+      const course = live(id);
+      if (course) Object.assign(course, { status, publishedAt });
+    },
+    softDeleteCourse: async (id, at) => {
+      const course = live(id);
+      if (course) course.deletedAt = at;
+    },
   };
   return {
     repo,
     courses,
     audits,
     service: () =>
-      createCatalogService({ repo, audit: { record: async (entry) => void audits.push(entry) } }),
+      createCatalogService({
+        repo,
+        audit: { record: async (entry) => void audits.push(entry) },
+        now: () => clock,
+      }),
+    course: (id: string) => courses.find((c) => c.id === id),
     category: (id: string) => categories.find((c) => c.id === id),
     tags: () => tags,
   };
@@ -298,9 +388,9 @@ describe("ADM-08 tags", () => {
 
   it("ADM-08 deletes a tag and audits it", async () => {
     const memory = memoryRepo();
-    await memory.service().deleteTag(admin, "tag-1");
+    await memory.service().deleteTag(admin, ids.tag);
     expect(memory.tags()).toEqual([]);
-    expect(memory.audits[0]).toMatchObject({ action: "tag.deleted", targetId: "tag-1" });
+    expect(memory.audits[0]).toMatchObject({ action: "tag.deleted", targetId: ids.tag });
   });
 
   it("ADM-08 reports an unknown tag", async () => {
@@ -340,5 +430,163 @@ describe("ADM-03 create a course draft", () => {
     await expect(memoryRepo().service().getPublicationChecklist(admin, "missing")).rejects.toThrow(
       NotFoundError,
     );
+  });
+});
+
+describe("ADM-03 list and open courses", () => {
+  it("ADM-03 lists training courses filtered by status, without deleted ones", async () => {
+    const memory = memoryRepo();
+    const service = memory.service();
+    await service.createCourseDraft(admin, {
+      title: "Flutter en pratique",
+      categoryId: ids.mobile,
+    });
+    Object.assign(memory.course("course-1") ?? {}, { status: "published" });
+    expect((await service.listCourses(admin)).map((c) => c.slug)).toEqual([
+      "react-debutant",
+      "flutter-en-pratique",
+    ]);
+    expect((await service.listCourses(admin, "draft")).map((c) => c.slug)).toEqual([
+      "flutter-en-pratique",
+    ]);
+  });
+
+  it("ADM-03 opens a course with its publication checklist", async () => {
+    const { course, checklist } = await memoryRepo().service().getCourseForEdit(admin, "course-1");
+    expect(course.slug).toBe("react-debutant");
+    expect(checklist.find((item) => item.id === "category")?.done).toBe(true);
+    expect(checklist.find((item) => item.id === "objectives")?.done).toBe(false);
+  });
+
+  it("ADM-03 reports a missing course and refuses a student", async () => {
+    const service = memoryRepo().service();
+    await expect(service.getCourseForEdit(admin, "missing")).rejects.toThrow(NotFoundError);
+    await expect(service.listCourses(student)).rejects.toThrow(AccessDeniedError);
+  });
+});
+
+describe("ADM-03 update a course", () => {
+  const input = {
+    title: "React pour débutants",
+    slug: "",
+    summary: "Les bases de React, pas à pas.",
+    categoryId: ids.react,
+    level: "beginner",
+    format: "mixed",
+    objectives: ["Créer un composant", "", "  Gérer un état  "],
+    prerequisites: ["HTML et CSS"],
+    lifetimePrice: 15000,
+    tagIds: [ids.tag, ids.tag],
+  } satisfies CourseUpdateInput;
+
+  it("ADM-03 saves information and settings, keeps the slug when left blank, and audits the price", async () => {
+    const memory = memoryRepo();
+    await memory.service().updateCourse(admin, "course-1", input);
+    expect(memory.course("course-1")).toMatchObject({
+      title: "React pour débutants",
+      slug: "react-debutant",
+      format: "mixed",
+      objectives: ["Créer un composant", "Gérer un état"],
+      prerequisites: ["HTML et CSS"],
+      lifetimePrice: 15000,
+      tagIds: [ids.tag],
+    });
+    expect(memory.audits[0]).toMatchObject({
+      action: "course.updated",
+      targetId: "course-1",
+      data: { before: { lifetimePrice: null }, after: { lifetimePrice: 15000 } },
+    });
+  });
+
+  it("ADM-03 removes the lifetime price when it is left empty", async () => {
+    const memory = memoryRepo();
+    await memory.service().updateCourse(admin, "course-1", { ...input, lifetimePrice: null });
+    expect(memory.course("course-1")?.lifetimePrice).toBeNull();
+  });
+
+  it("ADM-03 refuses a price that is not a positive whole number of FCFA", async () => {
+    const service = memoryRepo().service();
+    await expect(
+      service.updateCourse(admin, "course-1", { ...input, lifetimePrice: 0 }),
+    ).rejects.toThrow();
+    await expect(
+      service.updateCourse(admin, "course-1", { ...input, lifetimePrice: 99.5 }),
+    ).rejects.toThrow();
+  });
+
+  it("CAT-05 refuses a slug used by a category", async () => {
+    await expect(
+      memoryRepo()
+        .service()
+        .updateCourse(admin, "course-1", { ...input, slug: "react" }),
+    ).rejects.toMatchObject({ field: "slug" });
+  });
+
+  it("ADM-03 refuses an unknown category or tag", async () => {
+    const service = memoryRepo().service();
+    await expect(
+      service.updateCourse(admin, "course-1", { ...input, categoryId: ids.unknown }),
+    ).rejects.toMatchObject({ field: "categoryId" });
+    await expect(
+      service.updateCourse(admin, "course-1", { ...input, tagIds: [ids.unknown] }),
+    ).rejects.toMatchObject({ field: "tagIds" });
+  });
+
+  it("ADM-03 refuses to empty the objectives of a published course", async () => {
+    const memory = memoryRepo();
+    Object.assign(memory.course("course-1") ?? {}, readyFields, { status: "published" });
+    await expect(
+      memory.service().updateCourse(admin, "course-1", { ...input, objectives: [] }),
+    ).rejects.toThrow(ValidationError);
+    expect(memory.audits).toEqual([]);
+  });
+});
+
+describe("ADM-03 publish a course", () => {
+  it("ADM-03 refuses to publish while the checklist is incomplete", async () => {
+    const memory = memoryRepo();
+    await expect(memory.service().publishCourse(admin, "course-1")).rejects.toThrow(
+      ValidationError,
+    );
+    expect(memory.course("course-1")?.status).toBe("draft");
+  });
+
+  it("ADM-03 publishes a ready course, dates it once and audits it", async () => {
+    const memory = memoryRepo();
+    Object.assign(memory.course("course-1") ?? {}, readyFields);
+    const service = memory.service();
+    await service.publishCourse(admin, "course-1");
+    expect(memory.course("course-1")).toMatchObject({ status: "published", publishedAt: clock });
+    await service.unpublishCourse(admin, "course-1");
+    expect(memory.course("course-1")).toMatchObject({ status: "draft", publishedAt: clock });
+    expect(memory.audits.map((a) => a.action)).toEqual(["course.published", "course.unpublished"]);
+  });
+
+  it("ADM-03 refuses a student", async () => {
+    await expect(memoryRepo().service().publishCourse(student, "course-1")).rejects.toThrow(
+      AccessDeniedError,
+    );
+  });
+});
+
+describe("ADM-03 delete a course", () => {
+  it("ADM-03 soft-deletes a draft and keeps its slug reserved", async () => {
+    const memory = memoryRepo();
+    const service = memory.service();
+    await service.deleteCourse(admin, "course-1");
+    expect(memory.course("course-1")?.deletedAt).toEqual(clock);
+    expect(await service.listCourses(admin)).toEqual([]);
+    await expect(service.getCourseForEdit(admin, "course-1")).rejects.toThrow(NotFoundError);
+    await expect(
+      service.createCourseDraft(admin, { title: "React débutant", categoryId: ids.react }),
+    ).rejects.toMatchObject({ field: "slug" });
+    expect(memory.audits[0]).toMatchObject({ action: "course.deleted", targetId: "course-1" });
+  });
+
+  it("ADM-03 refuses to delete a published course", async () => {
+    const memory = memoryRepo();
+    Object.assign(memory.course("course-1") ?? {}, readyFields, { status: "published" });
+    await expect(memory.service().deleteCourse(admin, "course-1")).rejects.toThrow(ValidationError);
+    expect(memory.course("course-1")?.deletedAt).toBeNull();
   });
 });
