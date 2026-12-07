@@ -1,5 +1,5 @@
 import { Logo } from "@learnity/ui";
-import { ArrowLeft, FolderTree, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, FolderTree, LayoutDashboard, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { routes } from "@/lib/routes";
@@ -9,10 +9,11 @@ import { NavLink } from "./nav-link";
 
 const t = fr.admin.nav;
 
-// Entrées de la maquette « Admin » : Formations, Renforcement, Quiz et offres, Paiements et
+// Entrées de la maquette « Admin » : Renforcement, Quiz et offres, Paiements et
 // Modération s'ajouteront avec leurs pages (aucun lien ne mène à une 404).
 const items: { href: string; label: string; icon: LucideIcon; exact?: boolean }[] = [
   { href: routes.admin, label: t.dashboard, icon: LayoutDashboard, exact: true },
+  { href: routes.adminCourses, label: t.courses, icon: BookOpen },
   { href: routes.adminCategories, label: t.categories, icon: FolderTree },
 ];
 

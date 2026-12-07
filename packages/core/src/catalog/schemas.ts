@@ -68,6 +68,77 @@ export const courseDraftSchema = z.object({
 });
 export type CourseDraftInput = z.input<typeof courseDraftSchema>;
 
+/** Prix d'achat à vie le plus élevé accepté, en FCFA : garde-fou contre une faute de frappe. */
+export const MAX_LIFETIME_PRICE = 1_000_000;
+
+// Une ligne par objectif ou prérequis ; les lignes vides sont ignorées.
+const textLines = (label: string) =>
+  z
+    .array(z.string().trim().max(160, `Chaque ${label} tient en 160 caractères.`))
+    .transform((lines) => lines.filter((line) => line.length > 0))
+    .pipe(z.array(z.string()).max(10, `10 ${label}s au plus.`));
+
+/** ADM-03 : informations et réglages d'une formation, modifiables tant qu'elle existe. */
+export const courseUpdateSchema = z.object({
+  title: z.string().trim().min(3, "3 caractères minimum.").max(120, "120 caractères maximum."),
+  slug: optionalSlug,
+  summary: z.string().trim().max(300, "300 caractères maximum."),
+  categoryId: z.uuid({ error: "Choisis une catégorie." }),
+  level: z.enum(courseLevels, { error: "Choisis un niveau." }),
+  format: z.enum(courseFormats, { error: "Choisis un format." }),
+  objectives: textLines("objectif"),
+  prerequisites: textLines("prérequis"),
+  // Montant en FCFA entiers (XOF) ; vide = pas d'achat à vie, le cours reste dans Premium.
+  lifetimePrice: z
+    .number({ error: "Saisis un montant en FCFA, sans espace ni décimale." })
+    .int("Le FCFA n'a pas de centimes : saisis un nombre entier.")
+    .positive("Le prix doit être supérieur à 0.")
+    .max(MAX_LIFETIME_PRICE, "Ce prix semble trop élevé : vérifie le montant.")
+    .nullable(),
+  tagIds: z.array(z.uuid()).max(20, "20 tags au plus."),
+});
+export type CourseUpdateInput = z.input<typeof courseUpdateSchema>;
+
+export const courseStatusFilters = ["all", ...courseStatuses] as const;
+export type CourseStatusFilter = (typeof courseStatusFilters)[number];
+
+/** Ligne de la liste des cours de l'admin. */
+export type CourseListItem = {
+  id: string;
+  title: string;
+  slug: string;
+  status: CourseStatus;
+  format: CourseFormat;
+  categoryName: string | null;
+  domainName: string | null;
+  lessonCount: number;
+  lifetimePrice: number | null;
+  updatedAt: Date;
+};
+
+/** Cours ouvert dans l'éditeur de l'admin. */
+export type CourseForEdit = {
+  id: string;
+  kind: CourseKind;
+  ownerId: string;
+  title: string;
+  slug: string;
+  summary: string;
+  categoryId: string | null;
+  level: CourseLevel;
+  format: CourseFormat;
+  objectives: string[];
+  prerequisites: string[];
+  lifetimePrice: number | null;
+  status: CourseStatus;
+  publishedAt: Date | null;
+  updatedAt: Date;
+  tagIds: string[];
+  lessonCount: number;
+  /** Somme des durées des leçons : « Durée totale calculée » de la maquette. */
+  totalDurationSec: number;
+};
+
 export type CategoryNode = {
   id: string;
   name: string;

@@ -23,5 +23,6 @@ export { Logo, type LogoProps } from "./components/logo";
 export { PricingCard, type PricingCardProps } from "./components/pricing-card";
 export { Select } from "./components/select";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
+export { Textarea } from "./components/textarea";
 export { UnchkBadge } from "./components/unchk-badge";
 export { colorTokens, type ColorTokenName } from "./tokens.generated";
