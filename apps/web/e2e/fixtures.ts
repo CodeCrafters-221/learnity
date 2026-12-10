@@ -68,3 +68,25 @@ export async function signIn(page: Page, email: string, password = demo.password
   // Hachage scrypt + base distante + tests en parallèle : la connexion peut dépasser 5 s en local.
   await expect(page).toHaveURL(/\/tableau-de-bord$/, { timeout: 15_000 });
 }
+
+/**
+ * Glisser-déposer au clavier avec dnd-kit (ADM-04, ADM-08) : poignée, Espace, flèche, Espace.
+ * Chaque étape attend l'annonce de la zone « live » de dnd-kit (place de départ, puis nouvelle
+ * place) : sans cela, les touches arrivent avant que l'élément soit saisi et rien ne bouge.
+ */
+export async function keyboardMove(page: Page, handleName: string, key: "ArrowUp" | "ArrowDown") {
+  // Le nouvel ordre part au serveur (Server Action, POST) dès le dépôt : on attend sa réponse.
+  const saved = page.waitForResponse((response) => response.request().method() === "POST", {
+    timeout: 15_000,
+  });
+  const live = page.locator("[id^='DndLiveRegion']");
+  await page.getByRole("button", { name: handleName, exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(live).toContainText("position");
+  const start = (await live.textContent()) ?? "";
+  await page.keyboard.press(key);
+  await expect(live).not.toHaveText(start);
+  await page.keyboard.press("Space");
+  await expect(live).toContainText("déposé");
+  await saved;
+}

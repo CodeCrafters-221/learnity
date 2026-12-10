@@ -25,9 +25,10 @@ const ids = {
   tag: "00000000-0000-4000-8000-000000000010",
 };
 
+type StoredLesson = CourseOutline["chapters"][number]["lessons"][number] & { slug: string };
 type StoredCourse = CourseForEdit & {
   deletedAt: Date | null;
-  chapters: CourseOutline["chapters"];
+  chapters: { id: string; title: string; lessons: StoredLesson[] }[];
 };
 
 const clock = new Date("2026-12-07T10:00:00Z");
@@ -64,10 +65,14 @@ const readyFields = {
   objectives: ["Créer un composant"],
   chapters: [
     {
+      id: "chapter-1",
       title: "Les bases",
       lessons: [
         {
+          id: "lesson-1",
+          slug: "ton-premier-composant",
           title: "Ton premier composant",
+          xpReward: 10,
           type: "text" as const,
           previewRank: 1,
           hasReadyVideo: false,
@@ -166,7 +171,7 @@ function memoryRepo() {
     },
     findCourseOutline: async (id) => {
       const course = live(id);
-      return course ? { ...course, academicUnitId: null } : null;
+      return course ? structuredClone({ ...course, academicUnitId: null }) : null;
     },
     listTrainingCourses: async (status) =>
       courses
@@ -198,6 +203,97 @@ function memoryRepo() {
     softDeleteCourse: async (id, at) => {
       const course = live(id);
       if (course) course.deletedAt = at;
+    },
+    touchCourse: async (id) => {
+      const course = live(id);
+      if (course) course.updatedAt = new Date(course.updatedAt.getTime() + 1000);
+    },
+    findChapter: async (id) => {
+      for (const course of courses) {
+        const position = course.chapters.findIndex((c) => c.id === id);
+        const chapter = course.chapters[position];
+        if (chapter) return { id, courseId: course.id, title: chapter.title, position };
+      }
+      return null;
+    },
+    insertChapter: async ({ courseId, title }) => {
+      const id = `00000000-0000-4000-8000-2000000000${String(++next).padStart(2, "0")}`;
+      live(courseId)?.chapters.push({ id, title, lessons: [] });
+      return { id };
+    },
+    updateChapter: async (id, { title }) => {
+      for (const course of courses) {
+        for (const chapter of course.chapters) if (chapter.id === id) chapter.title = title;
+      }
+    },
+    deleteChapter: async (id) => {
+      for (const course of courses) course.chapters = course.chapters.filter((c) => c.id !== id);
+    },
+    findLesson: async (id) => {
+      for (const course of courses) {
+        for (const chapter of course.chapters) {
+          const position = chapter.lessons.findIndex((l) => l.id === id);
+          const lesson = chapter.lessons[position];
+          if (lesson) {
+            return {
+              id,
+              chapterId: chapter.id,
+              courseId: course.id,
+              title: lesson.title,
+              slug: lesson.slug,
+              type: lesson.type,
+              previewRank: lesson.previewRank,
+              xpReward: lesson.xpReward,
+              position,
+            };
+          }
+        }
+      }
+      return null;
+    },
+    insertLesson: async ({ chapterId, courseId, title, slug, type, xpReward }) => {
+      const id = `00000000-0000-4000-8000-3000000000${String(++next).padStart(2, "0")}`;
+      live(courseId)
+        ?.chapters.find((c) => c.id === chapterId)
+        ?.lessons.push({
+          id,
+          slug,
+          title,
+          type,
+          xpReward,
+          previewRank: null,
+          hasReadyVideo: false,
+          hasTextContent: false,
+        });
+      return { id };
+    },
+    updateLesson: async (id, patch) => {
+      for (const course of courses) {
+        for (const chapter of course.chapters) {
+          for (const lesson of chapter.lessons) if (lesson.id === id) Object.assign(lesson, patch);
+        }
+      }
+    },
+    deleteLesson: async (id) => {
+      for (const course of courses) {
+        for (const chapter of course.chapters) {
+          chapter.lessons = chapter.lessons.filter((l) => l.id !== id);
+        }
+      }
+    },
+    isLessonSlugTaken: async (courseId, slug) =>
+      live(courseId)?.chapters.some((c) => c.lessons.some((l) => l.slug === slug)) ?? false,
+    setStructureOrder: async (courseId, order) => {
+      const course = live(courseId);
+      if (!course) return;
+      const allLessons = course.chapters.flatMap((c) => c.lessons);
+      course.chapters = order.flatMap(({ chapterId, lessonIds }) => {
+        const chapter = course.chapters.find((c) => c.id === chapterId);
+        if (!chapter) return [];
+        return [
+          { ...chapter, lessons: lessonIds.flatMap((id) => allLessons.filter((l) => l.id === id)) },
+        ];
+      });
     },
   };
   return {
@@ -275,7 +371,7 @@ describe("ADM-08 create a category", () => {
     );
     await expect(service.createCategory(null, { name: "Go" })).rejects.toThrow(AccessDeniedError);
     await expect(service.deleteCategory(student, ids.mobile)).rejects.toThrow(AccessDeniedError);
-    await expect(service.moveCategory(student, ids.mobile, "up")).rejects.toThrow(
+    await expect(service.reorderCategories(student, null, [ids.mobile, ids.web])).rejects.toThrow(
       AccessDeniedError,
     );
   });
@@ -337,18 +433,21 @@ describe("ADM-08 update a category", () => {
 });
 
 describe("ADM-08 reorder categories", () => {
-  it("ADM-08 moves a domain up among its siblings", async () => {
+  it("ADM-08 stores the new order of domains after a drag and drop", async () => {
     const memory = memoryRepo();
-    await memory.service().moveCategory(admin, ids.mobile, "up");
+    await memory.service().reorderCategories(admin, null, [ids.mobile, ids.web]);
     const tree = await memory.service().getCategoryTree();
     expect(tree.map((d) => d.slug)).toEqual(["developpement-mobile", "developpement-web"]);
   });
 
-  it("ADM-08 does nothing when the category is already first", async () => {
-    const memory = memoryRepo();
-    await memory.service().moveCategory(admin, ids.web, "up");
-    expect(memory.category(ids.web)?.position).toBe(0);
-    expect(memory.category(ids.mobile)?.position).toBe(1);
+  it("ADM-08 refuses an order that is not exactly the siblings", async () => {
+    const service = memoryRepo().service();
+    await expect(service.reorderCategories(admin, null, [ids.web])).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(
+      service.reorderCategories(admin, ids.web, [ids.react, ids.mobile]),
+    ).rejects.toThrow(ValidationError);
   });
 });
 
@@ -476,7 +575,7 @@ describe("ADM-03 update a course", () => {
     objectives: ["Créer un composant", "", "  Gérer un état  "],
     prerequisites: ["HTML et CSS"],
     lifetimePrice: 15000,
-    tagIds: [ids.tag, ids.tag],
+    tags: "TypeScript, typescript ,  , Tailwind CSS",
   } satisfies CourseUpdateInput;
 
   it("ADM-03 saves information and settings, keeps the slug when left blank, and audits the price", async () => {
@@ -489,9 +588,12 @@ describe("ADM-03 update a course", () => {
       objectives: ["Créer un composant", "Gérer un état"],
       prerequisites: ["HTML et CSS"],
       lifetimePrice: 15000,
-      tagIds: [ids.tag],
     });
-    expect(memory.audits[0]).toMatchObject({
+    // « TypeScript » existe déjà (même adresse) ; « Tailwind CSS » est créé.
+    const tailwind = memory.tags().find((tag) => tag.slug === "tailwind-css");
+    expect(memory.course("course-1")?.tagIds).toEqual([ids.tag, tailwind?.id]);
+    expect(memory.audits.map((a) => a.action)).toEqual(["tag.created", "course.updated"]);
+    expect(memory.audits[1]).toMatchObject({
       action: "course.updated",
       targetId: "course-1",
       data: { before: { lifetimePrice: null }, after: { lifetimePrice: 15000 } },
@@ -522,14 +624,16 @@ describe("ADM-03 update a course", () => {
     ).rejects.toMatchObject({ field: "slug" });
   });
 
-  it("ADM-03 refuses an unknown category or tag", async () => {
-    const service = memoryRepo().service();
+  it("ADM-03 refuses an unknown category or an unreadable tag, and creates no tag then", async () => {
+    const memory = memoryRepo();
+    const service = memory.service();
     await expect(
       service.updateCourse(admin, "course-1", { ...input, categoryId: ids.unknown }),
     ).rejects.toMatchObject({ field: "categoryId" });
     await expect(
-      service.updateCourse(admin, "course-1", { ...input, tagIds: [ids.unknown] }),
-    ).rejects.toMatchObject({ field: "tagIds" });
+      service.updateCourse(admin, "course-1", { ...input, tags: "react, +" }),
+    ).rejects.toMatchObject({ field: "tags" });
+    expect(memory.tags().map((tag) => tag.slug)).toEqual(["typescript"]);
   });
 
   it("ADM-03 refuses to empty the objectives of a published course", async () => {
@@ -588,5 +692,158 @@ describe("ADM-03 delete a course", () => {
     Object.assign(memory.course("course-1") ?? {}, readyFields, { status: "published" });
     await expect(memory.service().deleteCourse(admin, "course-1")).rejects.toThrow(ValidationError);
     expect(memory.course("course-1")?.deletedAt).toBeNull();
+  });
+});
+
+describe("ADM-04 course structure", () => {
+  /** Brouillon avec deux chapitres vides, pour composer chaque scénario. */
+  async function draftWithChapters() {
+    const memory = memoryRepo();
+    const service = memory.service();
+    const first = await service.addChapter(admin, "course-1");
+    const second = await service.addChapter(admin, "course-1");
+    return { memory, service, first: first.id, second: second.id };
+  }
+
+  const lessonsOf = (memory: ReturnType<typeof memoryRepo>) =>
+    memory.course("course-1")?.chapters.flatMap((c) => c.lessons) ?? [];
+
+  it("ADM-04 adds chapters and lessons at the end, with provisional titles", async () => {
+    const { memory, service, first } = await draftWithChapters();
+    await service.renameChapter(admin, first, { title: "01 · Les bases" });
+    await service.addLesson(admin, first, { type: "video" });
+    await service.addLesson(admin, first, { type: "text" });
+    const chapters = memory.course("course-1")?.chapters ?? [];
+    expect(chapters.map((c) => c.title)).toEqual(["01 · Les bases", "Nouveau chapitre"]);
+    expect(lessonsOf(memory)).toMatchObject([
+      {
+        title: "Nouvelle leçon",
+        slug: "nouvelle-lecon",
+        type: "video",
+        previewRank: null,
+        xpReward: 10,
+      },
+      { slug: "nouvelle-lecon-2", type: "text" },
+    ]);
+    // Chaque changement de structure compte comme une modification du cours.
+    expect(memory.course("course-1")?.updatedAt.getTime()).toBeGreaterThan(clock.getTime());
+  });
+
+  it("ADM-04 maps visibility to previewRank: one public, two free, the rest paid", async () => {
+    const { memory, service, first } = await draftWithChapters();
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++)
+      ids.push((await service.addLesson(admin, first, { type: "video" })).id);
+    const set = (id: string, visibility: "public" | "free" | "paid") =>
+      service.updateLesson(admin, id, {
+        title: `Leçon ${id}`,
+        type: "video",
+        visibility,
+        xpReward: 10,
+      });
+
+    await set(ids[0] ?? "", "public");
+    await set(ids[1] ?? "", "free");
+    await set(ids[2] ?? "", "free");
+    expect(lessonsOf(memory).map((l) => l.previewRank)).toEqual([1, 2, 3, null]);
+
+    await expect(set(ids[3] ?? "", "public")).rejects.toMatchObject({ field: "visibility" });
+    await expect(set(ids[3] ?? "", "free")).rejects.toMatchObject({ field: "visibility" });
+    // Une leçon « gratuite » modifiée garde son rang ; repassée en payant, elle le libère.
+    await set(ids[1] ?? "", "free");
+    await set(ids[2] ?? "", "paid");
+    await set(ids[3] ?? "", "free");
+    expect(lessonsOf(memory).map((l) => l.previewRank)).toEqual([1, 2, null, 3]);
+  });
+
+  it("ADM-04 renames the lesson address while the course is a draft only", async () => {
+    const { memory, service, first } = await draftWithChapters();
+    const { id } = await service.addLesson(admin, first, { type: "text" });
+    const update = { title: "Les props", type: "text", visibility: "paid", xpReward: 20 } as const;
+    await service.updateLesson(admin, id, update);
+    expect(lessonsOf(memory)[0]).toMatchObject({
+      title: "Les props",
+      slug: "les-props",
+      xpReward: 20,
+    });
+    await expect(service.updateLesson(admin, id, { ...update, xpReward: -1 })).rejects.toThrow();
+  });
+
+  it("ADM-04 moves a lesson to another chapter and reorders chapters", async () => {
+    const { memory, service, first, second } = await draftWithChapters();
+    const a = await service.addLesson(admin, first, { type: "video" });
+    const b = await service.addLesson(admin, first, { type: "video" });
+    await service.reorderStructure(admin, "course-1", [
+      { chapterId: second, lessonIds: [b.id] },
+      { chapterId: first, lessonIds: [a.id] },
+    ]);
+    const chapters = memory.course("course-1")?.chapters ?? [];
+    expect(chapters.map((c) => [c.id, c.lessons.map((l) => l.id)])).toEqual([
+      [second, [b.id]],
+      [first, [a.id]],
+    ]);
+  });
+
+  it("ADM-04 refuses an order that forgets or invents an item", async () => {
+    const { service, first, second } = await draftWithChapters();
+    const a = await service.addLesson(admin, first, { type: "video" });
+    await expect(
+      service.reorderStructure(admin, "course-1", [{ chapterId: first, lessonIds: [a.id] }]),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      service.reorderStructure(admin, "course-1", [
+        { chapterId: first, lessonIds: [a.id, a.id] },
+        { chapterId: second, lessonIds: [] },
+      ]),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it("ADM-04 deletes lessons and chapters of a draft, and audits it", async () => {
+    const { memory, service, first, second } = await draftWithChapters();
+    const { id } = await service.addLesson(admin, first, { type: "video" });
+    await service.deleteLesson(admin, id);
+    await service.deleteChapter(admin, second);
+    expect(memory.course("course-1")?.chapters.map((c) => c.id)).toEqual([first]);
+    expect(memory.audits.map((a) => a.action)).toEqual(["lesson.deleted", "chapter.deleted"]);
+  });
+
+  it("ADM-04 keeps a published course publishable", async () => {
+    const memory = memoryRepo();
+    Object.assign(memory.course("course-1") ?? {}, structuredClone(readyFields), {
+      status: "published",
+    });
+    const service = memory.service();
+    // Supprimer la seule leçon, ou retirer l'aperçu public, casserait la liste.
+    await expect(service.deleteLesson(admin, "lesson-1")).rejects.toThrow(ValidationError);
+    await expect(
+      service.updateLesson(admin, "lesson-1", {
+        title: "Ton premier composant",
+        type: "text",
+        visibility: "paid",
+        xpReward: 10,
+      }),
+    ).rejects.toThrow(ValidationError);
+    // Une leçon vide ajoutée aussi (« chaque leçon a sa vidéo ou son texte »).
+    await expect(service.addLesson(admin, "chapter-1", { type: "video" })).rejects.toThrow(
+      ValidationError,
+    );
+    // Renommer, en revanche, est possible ; l'adresse ne change plus.
+    await service.updateLesson(admin, "lesson-1", {
+      title: "Ton tout premier composant",
+      type: "text",
+      visibility: "public",
+      xpReward: 15,
+    });
+    expect(lessonsOf(memory)[0]).toMatchObject({ slug: "ton-premier-composant", xpReward: 15 });
+  });
+
+  it("ADM-04 reports missing items and refuses a student", async () => {
+    const service = memoryRepo().service();
+    await expect(service.addChapter(admin, "missing")).rejects.toThrow(NotFoundError);
+    await expect(service.addLesson(admin, "missing", { type: "video" })).rejects.toThrow(
+      NotFoundError,
+    );
+    await expect(service.deleteLesson(admin, "missing")).rejects.toThrow(NotFoundError);
+    await expect(service.addChapter(student, "course-1")).rejects.toThrow(AccessDeniedError);
   });
 });

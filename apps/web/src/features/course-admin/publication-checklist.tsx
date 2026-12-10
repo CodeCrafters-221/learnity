@@ -1,32 +1,27 @@
 import type { ChecklistItem } from "@learnity/core";
 import { cn } from "@learnity/ui";
-import { CircleCheck, CircleDashed } from "lucide-react";
 
 import { fr } from "@/messages/fr";
 
-const t = fr.admin.courses;
+const t = fr.admin.courses.checklist;
 
-/** ADM-03 : liste « Avant de publier », calculée par core. Fait / à faire = icône + texte. */
+/**
+ * ADM-03 : liste « Avant de publier », calculée par core. Comme la maquette : ✓ vert ou ✕ rouge,
+ * doublés d'un texte pour les lecteurs d'écran (jamais la couleur seule).
+ */
 export function PublicationChecklist({ items }: { items: ChecklistItem[] }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-[14px] leading-[1.4]">
       {items.map((item) => (
-        <li key={item.id} className="flex items-start gap-2.5 text-small">
-          {item.done ? (
-            <CircleCheck
-              aria-hidden="true"
-              strokeWidth={2}
-              className="mt-0.5 size-4.5 shrink-0 text-success"
-            />
-          ) : (
-            <CircleDashed
-              aria-hidden="true"
-              strokeWidth={2}
-              className="mt-0.5 size-4.5 shrink-0 text-ink-muted"
-            />
-          )}
-          <span className={cn(item.done ? "text-ink" : "text-ink-muted")}>
-            <span className="sr-only">{item.done ? t.checklistDone : t.checklistTodo} : </span>
+        <li key={item.id} className="flex gap-2">
+          <span
+            aria-hidden="true"
+            className={cn("font-bold", item.done ? "text-success" : "text-error")}
+          >
+            {item.done ? "✓" : "✕"}
+          </span>
+          <span>
+            <span className="sr-only">{item.done ? t.done : t.todo} : </span>
             {item.label}
           </span>
         </li>

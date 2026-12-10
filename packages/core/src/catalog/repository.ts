@@ -61,6 +61,23 @@ export type CoursePatch = Pick<
   | "lifetimePrice"
 >;
 
+export type ChapterRow = { id: string; courseId: string; title: string; position: number };
+export type LessonRow = {
+  id: string;
+  chapterId: string;
+  courseId: string;
+  title: string;
+  slug: string;
+  type: LessonType;
+  previewRank: number | null;
+  xpReward: number;
+  position: number;
+};
+export type NewLesson = Omit<LessonRow, "id" | "previewRank">;
+export type LessonPatch = Pick<LessonRow, "title" | "type" | "previewRank" | "xpReward"> & {
+  slug?: string;
+};
+
 export type CatalogRepository = {
   listCategories(): Promise<CategoryRow[]>;
   findCategory(id: string): Promise<CategoryRow | null>;
@@ -90,6 +107,23 @@ export type CatalogRepository = {
   updateCourse(courseId: string, patch: CoursePatch, tagIds: string[]): Promise<void>;
   setCourseStatus(courseId: string, status: CourseStatus, publishedAt: Date | null): Promise<void>;
   softDeleteCourse(courseId: string, at: Date): Promise<void>;
+  /** ADM-04 : une modification de la structure compte comme une modification du cours. */
+  touchCourse(courseId: string): Promise<void>;
+  findChapter(chapterId: string): Promise<ChapterRow | null>;
+  insertChapter(chapter: Omit<ChapterRow, "id">): Promise<{ id: string }>;
+  updateChapter(chapterId: string, patch: Pick<ChapterRow, "title">): Promise<void>;
+  /** Supprime aussi ses leçons (cascade). */
+  deleteChapter(chapterId: string): Promise<void>;
+  findLesson(lessonId: string): Promise<LessonRow | null>;
+  insertLesson(lesson: NewLesson): Promise<{ id: string }>;
+  updateLesson(lessonId: string, patch: LessonPatch): Promise<void>;
+  deleteLesson(lessonId: string): Promise<void>;
+  isLessonSlugTaken(courseId: string, slug: string): Promise<boolean>;
+  /** Réécrit l'ordre des chapitres et le chapitre et l'ordre de chaque leçon, en une transaction. */
+  setStructureOrder(
+    courseId: string,
+    order: { chapterId: string; lessonIds: string[] }[],
+  ): Promise<void>;
 };
 
 // Seul fichier du module qui parle à la base (AGENTS.md, règle 3).
@@ -224,8 +258,10 @@ export function createCatalogRepository(db: Database): CatalogRepository {
           .orderBy(asc(chapters.position)),
         db
           .select({
+            id: lessons.id,
             chapterId: lessons.chapterId,
             title: lessons.title,
+            xpReward: lessons.xpReward,
             type: lessons.type,
             previewRank: lessons.previewRank,
             videoStatus: mediaAssets.status,
@@ -240,11 +276,14 @@ export function createCatalogRepository(db: Database): CatalogRepository {
       return {
         ...course,
         chapters: chapterRows.map((chapter) => ({
+          id: chapter.id,
           title: chapter.title,
           lessons: lessonRows
             .filter((lesson) => lesson.chapterId === chapter.id)
             .map((lesson) => ({
+              id: lesson.id,
               title: lesson.title,
+              xpReward: lesson.xpReward,
               type: lesson.type satisfies LessonType,
               previewRank: lesson.previewRank,
               hasReadyVideo: lesson.videoStatus === "ready",
@@ -329,6 +368,94 @@ export function createCatalogRepository(db: Database): CatalogRepository {
 
     async softDeleteCourse(courseId, at) {
       await db.update(courses).set({ deletedAt: at }).where(eq(courses.id, courseId));
+    },
+
+    async touchCourse(courseId) {
+      await db.update(courses).set({ updatedAt: new Date() }).where(eq(courses.id, courseId));
+    },
+
+    async findChapter(chapterId) {
+      const [row] = await db
+        .select({
+          id: chapters.id,
+          courseId: chapters.courseId,
+          title: chapters.title,
+          position: chapters.position,
+        })
+        .from(chapters)
+        .where(eq(chapters.id, chapterId));
+      return row ?? null;
+    },
+
+    async insertChapter(chapter) {
+      const [row] = await db.insert(chapters).values(chapter).returning({ id: chapters.id });
+      if (!row) throw new Error("Chapitre non créé");
+      return row;
+    },
+
+    async updateChapter(chapterId, patch) {
+      await db.update(chapters).set(patch).where(eq(chapters.id, chapterId));
+    },
+
+    async deleteChapter(chapterId) {
+      await db.delete(chapters).where(eq(chapters.id, chapterId));
+    },
+
+    async findLesson(lessonId) {
+      const [row] = await db
+        .select({
+          id: lessons.id,
+          chapterId: lessons.chapterId,
+          courseId: lessons.courseId,
+          title: lessons.title,
+          slug: lessons.slug,
+          type: lessons.type,
+          previewRank: lessons.previewRank,
+          xpReward: lessons.xpReward,
+          position: lessons.position,
+        })
+        .from(lessons)
+        .where(eq(lessons.id, lessonId));
+      return row ?? null;
+    },
+
+    async insertLesson(lesson) {
+      const [row] = await db.insert(lessons).values(lesson).returning({ id: lessons.id });
+      if (!row) throw new Error("Leçon non créée");
+      return row;
+    },
+
+    async updateLesson(lessonId, patch) {
+      await db.update(lessons).set(patch).where(eq(lessons.id, lessonId));
+    },
+
+    async deleteLesson(lessonId) {
+      await db.delete(lessons).where(eq(lessons.id, lessonId));
+    },
+
+    async isLessonSlugTaken(courseId, slug) {
+      const [row] = await db
+        .select({ id: lessons.id })
+        .from(lessons)
+        .where(and(eq(lessons.courseId, courseId), eq(lessons.slug, slug)));
+      return row !== undefined;
+    },
+
+    async setStructureOrder(courseId, order) {
+      await db.transaction(async (tx) => {
+        for (const [chapterIndex, { chapterId, lessonIds }] of order.entries()) {
+          await tx
+            .update(chapters)
+            .set({ position: chapterIndex })
+            .where(and(eq(chapters.id, chapterId), eq(chapters.courseId, courseId)));
+          for (const [lessonIndex, lessonId] of lessonIds.entries()) {
+            await tx
+              .update(lessons)
+              .set({ chapterId, position: lessonIndex })
+              .where(and(eq(lessons.id, lessonId), eq(lessons.courseId, courseId)));
+          }
+        }
+      });
     },
   };
 }

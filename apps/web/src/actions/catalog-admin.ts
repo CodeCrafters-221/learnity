@@ -2,7 +2,12 @@
 
 // Server Actions du back-office catalogue (ADM-08). Chacune suit la règle d'écriture d'AGENTS.md :
 // valider avec Zod → vérifier la session et le rôle (requireAdmin) → appeler core/catalog.
-import { categoryInputSchema, moveDirections, NotFoundError, tagInputSchema } from "@learnity/core";
+import {
+  categoryInputSchema,
+  categoryOrderSchema,
+  NotFoundError,
+  tagInputSchema,
+} from "@learnity/core";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -20,7 +25,6 @@ const idSchema = z.uuid();
 function categoryValues(formData: FormData) {
   return {
     name: text(formData, "name"),
-    slug: text(formData, "slug"),
     parentId: text(formData, "parentId"),
     tone: text(formData, "tone"),
     glyph: text(formData, "glyph"),
@@ -92,20 +96,26 @@ export async function deleteCategoryAction(
   redirect(routes.adminCategories);
 }
 
-/** ADM-08 : « Monter » / « Descendre ». Fonctionne sans JavaScript (formulaire classique). */
-export async function moveCategoryAction(formData: FormData): Promise<void> {
+/**
+ * ADM-08 : ordre d'une fratrie après un glisser-déposer. Appelée par le composant client, pas par
+ * un formulaire ; renvoie seulement si l'ordre a été enregistré.
+ */
+export async function reorderCategoriesAction(
+  parentId: string | null,
+  orderedIds: unknown,
+): Promise<{ ok: boolean }> {
   const user = await requireAdmin();
-  const parsed = z
-    .object({ id: idSchema, direction: z.enum(moveDirections) })
-    .safeParse({ id: text(formData, "id"), direction: text(formData, "direction") });
-  if (!parsed.success) return;
+  const parent = idSchema.nullable().safeParse(parentId);
+  const ids = categoryOrderSchema.safeParse(orderedIds);
+  if (!parent.success || !ids.success) return { ok: false };
   try {
-    await core.catalog.moveCategory(user, parsed.data.id, parsed.data.direction);
+    await core.catalog.reorderCategories(user, parent.data, ids.data);
   } catch (error) {
-    // Catégorie supprimée entre-temps : la liste rechargée le montre, rien d'autre à dire.
-    if (!(error instanceof NotFoundError)) throw error;
+    stateFromError(error);
+    return { ok: false };
   }
   revalidatePath(routes.adminCategories);
+  return { ok: true };
 }
 
 export async function createTagAction(

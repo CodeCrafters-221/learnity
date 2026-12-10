@@ -8,7 +8,7 @@ export const courseFormats = ["video", "text", "mixed"] as const;
 export const courseLevels = ["beginner", "intermediate", "advanced"] as const;
 export const courseStatuses = ["draft", "published"] as const;
 export const lessonTypes = ["video", "text"] as const;
-export const coverTones = ["ink", "paper", "declic"] as const;
+export const coverTones = ["ink", "paper", "declic", "highlight"] as const;
 
 export type CourseKind = (typeof courseKinds)[number];
 export type CourseFormat = (typeof courseFormats)[number];
@@ -51,8 +51,8 @@ export const categoryInputSchema = z.object({
 });
 export type CategoryInput = z.input<typeof categoryInputSchema>;
 
-export const moveDirections = ["up", "down"] as const;
-export type MoveDirection = (typeof moveDirections)[number];
+/** Ordre d'une fratrie de catégories après un glisser-déposer. */
+export const categoryOrderSchema = z.array(z.uuid()).max(200);
 
 export const tagInputSchema = z.object({
   name: z.string().trim().min(1, "Saisis un nom.").max(40, "40 caractères maximum."),
@@ -95,7 +95,18 @@ export const courseUpdateSchema = z.object({
     .positive("Le prix doit être supérieur à 0.")
     .max(MAX_LIFETIME_PRICE, "Ce prix semble trop élevé : vérifie le montant.")
     .nullable(),
-  tagIds: z.array(z.uuid()).max(20, "20 tags au plus."),
+  // Saisie libre comme la maquette (« react, hooks, front-end ») ; les tags absents sont créés.
+  tags: z
+    .string()
+    .transform((value) =>
+      value
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0),
+    )
+    .pipe(
+      z.array(z.string().max(40, "Chaque tag tient en 40 caractères.")).max(20, "20 tags au plus."),
+    ),
 });
 export type CourseUpdateInput = z.input<typeof courseUpdateSchema>;
 
@@ -164,9 +175,12 @@ export type CourseOutline = {
   academicUnitId: string | null;
   objectives: string[];
   chapters: {
+    id: string;
     title: string;
     lessons: {
+      id: string;
       title: string;
+      xpReward: number;
       type: LessonType;
       previewRank: number | null;
       /** Vidéo encodée et prête chez l'hébergeur. */
@@ -178,3 +192,55 @@ export type CourseOutline = {
 };
 
 export type ChecklistItem = { id: string; label: string; done: boolean };
+
+// ADM-04 : structure d'un cours (chapitres, leçons).
+
+/**
+ * Visibilité d'une leçon, comme la maquette : `public` = aperçu sans compte (previewRank 1),
+ * `free` = aperçu avec un compte gratuit (previewRank 2 ou 3), `paid` = Premium ou achat (null).
+ */
+export const lessonVisibilities = ["public", "free", "paid"] as const;
+export type LessonVisibility = (typeof lessonVisibilities)[number];
+
+export function visibilityOf(previewRank: number | null): LessonVisibility {
+  if (previewRank === 1) return "public";
+  return previewRank === null ? "paid" : "free";
+}
+
+/** XP le plus élevé accepté pour une leçon : garde-fou de saisie. */
+export const MAX_LESSON_XP = 1000;
+
+export const chapterInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Donne un titre au chapitre.")
+    .max(120, "120 caractères maximum."),
+});
+export type ChapterInput = z.input<typeof chapterInputSchema>;
+
+export const newLessonSchema = z.object({
+  type: z.enum(lessonTypes, { error: "Choisis un type." }),
+});
+export type NewLessonInput = z.input<typeof newLessonSchema>;
+
+export const lessonUpdateSchema = z.object({
+  title: z.string().trim().min(1, "Donne un titre à la leçon.").max(120, "120 caractères maximum."),
+  type: z.enum(lessonTypes, { error: "Choisis un type." }),
+  visibility: z.enum(lessonVisibilities, { error: "Choisis une visibilité." }),
+  xpReward: z
+    .number({ error: "Saisis un nombre d'XP." })
+    .int("Saisis un nombre entier d'XP.")
+    .min(0, "Les XP ne peuvent pas être négatifs.")
+    .max(MAX_LESSON_XP, `${MAX_LESSON_XP} XP au plus.`),
+});
+export type LessonUpdateInput = z.input<typeof lessonUpdateSchema>;
+
+/** Nouvel ordre complet après un glisser-déposer : chapitres, et leçons de chaque chapitre. */
+export const structureOrderSchema = z
+  .array(z.object({ chapterId: z.uuid(), lessonIds: z.array(z.uuid()) }))
+  .max(100);
+export type StructureOrderInput = z.input<typeof structureOrderSchema>;
+
+export type StructureLesson = CourseOutline["chapters"][number]["lessons"][number];
+export type StructureChapter = CourseOutline["chapters"][number];

@@ -1,8 +1,9 @@
 import type { CoverTone } from "@learnity/core";
 
-/** Aperçu de la couverture d'une catégorie : mêmes aplats que `CourseCover` (tokens uniquement). */
-export const toneClasses: Record<CoverTone, string> = {
-  ink: "bg-ink text-declic",
-  paper: "border border-line bg-surface-sunken text-ink",
-  declic: "bg-declic text-ink",
+/** Pastille de couleur d'un domaine dans l'arbre (maquette « Gestion › Catégories »), en tokens. */
+export const swatchClasses: Record<CoverTone, string> = {
+  declic: "bg-declic",
+  ink: "bg-ink",
+  highlight: "bg-surligneur",
+  paper: "bg-surface-sunken",
 };

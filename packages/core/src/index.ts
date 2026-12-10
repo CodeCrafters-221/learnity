@@ -24,6 +24,7 @@ export {
 export { canEditCourse, getPublicationChecklist, isPublishable } from "./catalog/policies";
 export {
   categoryInputSchema,
+  chapterInputSchema,
   courseDraftSchema,
   courseStatusFilters,
   courseUpdateSchema,
@@ -33,9 +34,14 @@ export {
   courseStatuses,
   coverTones,
   lessonTypes,
+  lessonUpdateSchema,
+  lessonVisibilities,
+  MAX_LESSON_XP,
   MAX_LIFETIME_PRICE,
   MAX_PREVIEW_RANK,
-  moveDirections,
+  categoryOrderSchema,
+  newLessonSchema,
+  structureOrderSchema,
   tagInputSchema,
   type CategoryInput,
   type CategoryNode,
@@ -51,9 +57,14 @@ export {
   type CourseStatus,
   type CoverTone,
   type LessonType,
-  type MoveDirection,
+  type LessonUpdateInput,
+  type LessonVisibility,
+  type StructureChapter,
+  type StructureLesson,
+  type StructureOrderInput,
   type Tag,
   type TagInput,
+  visibilityOf,
 } from "./catalog/schemas";
 export { slugify } from "./shared/slug";
 

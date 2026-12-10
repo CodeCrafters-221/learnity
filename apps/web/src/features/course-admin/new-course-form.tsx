@@ -24,13 +24,13 @@ export function NewCourseForm({ action, categories }: NewCourseFormProps) {
   return (
     <form action={formAction} noValidate className="flex flex-col gap-5">
       <FormMessage state={state} />
-      <Field id="cours-titre" label={t.fields.title} error={state.fieldErrors?.title}>
+      <Field id="cours-titre" label={t.settings.courseTitle} error={state.fieldErrors?.title}>
         <Input name="title" defaultValue={state.values?.title} required maxLength={120} />
       </Field>
-      <Field id="cours-categorie" label={t.fields.category} error={state.fieldErrors?.categoryId}>
+      <Field id="cours-categorie" label={t.settings.category} error={state.fieldErrors?.categoryId}>
         <Select name="categoryId" defaultValue={state.values?.categoryId ?? ""} required>
           <option value="" disabled>
-            {t.fields.categoryPlaceholder}
+            {t.settings.categoryPlaceholder}
           </option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>

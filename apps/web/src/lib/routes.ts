@@ -26,9 +26,16 @@ export const routes = {
   adminNewCourse: "/admin/cours/nouveau",
 } as const;
 
-/** Éditeur d'une formation dans l'admin (ADM-03). */
-export function adminCoursePath(courseId: string): string {
-  return `${routes.adminCourses}/${courseId}`;
+/**
+ * Éditeur d'une formation dans l'admin (ADM-03, ADM-04). `lecon` ou `chapitre` : l'élément de la
+ * structure ouvert dans le panneau central.
+ */
+export function adminCoursePath(
+  courseId: string,
+  open?: { lecon: string } | { chapitre: string },
+): string {
+  const path = `${routes.adminCourses}/${courseId}`;
+  return open ? `${path}?${new URLSearchParams(open).toString()}` : path;
 }
 
 /** Lien actif : la page elle-même ou une de ses sous-pages (/renforcement/… pour /renforcement). */

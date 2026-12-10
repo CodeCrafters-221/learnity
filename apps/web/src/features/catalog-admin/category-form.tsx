@@ -17,7 +17,6 @@ const t = fr.admin.categories;
 
 export type CategoryFormValues = {
   name: string;
-  slug: string;
   parentId: string | null;
   tone: CoverTone;
   glyph: string;
@@ -46,20 +45,6 @@ export function CategoryForm({ action, domains, tones, category }: CategoryFormP
       <Field id={`${idPrefix}-nom`} label={t.fields.name} error={state.fieldErrors?.name}>
         <Input name="name" defaultValue={values?.name ?? category?.name} required maxLength={60} />
       </Field>
-      <Field
-        id={`${idPrefix}-slug`}
-        label={t.fields.slug}
-        hint={t.fields.slugHint}
-        error={state.fieldErrors?.slug}
-      >
-        <Input
-          name="slug"
-          defaultValue={values?.slug ?? category?.slug}
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={80}
-        />
-      </Field>
       <Field id={`${idPrefix}-parent`} label={t.fields.parent} error={state.fieldErrors?.parentId}>
         <Select name="parentId" defaultValue={values?.parentId ?? category?.parentId ?? ""}>
           <option value="">{t.fields.noParent}</option>
@@ -71,7 +56,7 @@ export function CategoryForm({ action, domains, tones, category }: CategoryFormP
         </Select>
       </Field>
       <Field id={`${idPrefix}-couleur`} label={t.fields.tone} error={state.fieldErrors?.tone}>
-        <Select name="tone" defaultValue={values?.tone ?? category?.tone ?? "paper"}>
+        <Select name="tone" defaultValue={values?.tone ?? category?.tone ?? "declic"}>
           {tones.map((tone) => (
             <option key={tone} value={tone}>
               {t.tones[tone]}

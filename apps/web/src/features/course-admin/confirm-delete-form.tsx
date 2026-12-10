@@ -6,19 +6,17 @@ import { useActionState, useState } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { initialFormState, type FormState } from "@/components/form/form-state";
 import { SubmitButton } from "@/components/form/submit-button";
-import { fr } from "@/messages/fr";
 
-const t = fr.admin.courses;
-
-type DeleteCourseFormProps = {
+type ConfirmDeleteFormProps = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
+  labels: { delete: string; confirm: string; keep: string; pending: string };
 };
 
 /**
- * ADM-03 : suppression d'un brouillon en deux temps (« Supprimer », puis confirmation), pour
- * qu'un clic égaré ne retire pas un cours. Sans JavaScript, le premier bouton envoie directement.
+ * Suppression en deux temps (« Supprimer », puis confirmation), pour qu'un clic égaré ne retire
+ * rien. Sans JavaScript, le premier bouton envoie directement.
  */
-export function DeleteCourseForm({ action }: DeleteCourseFormProps) {
+export function ConfirmDeleteForm({ action, labels }: ConfirmDeleteFormProps) {
   const [state, formAction] = useActionState(action, initialFormState);
   const [confirming, setConfirming] = useState(false);
   return (
@@ -26,11 +24,11 @@ export function DeleteCourseForm({ action }: DeleteCourseFormProps) {
       <FormMessage state={state} />
       {confirming ? (
         <div className="flex flex-wrap gap-3">
-          <SubmitButton variant="primary" size="md" block={false} pendingLabel={t.deleting}>
-            {t.deleteConfirm}
+          <SubmitButton variant="primary" size="md" block={false} pendingLabel={labels.pending}>
+            {labels.confirm}
           </SubmitButton>
           <Button type="button" variant="secondary" size="md" onClick={() => setConfirming(false)}>
-            {t.deleteCancel}
+            {labels.keep}
           </Button>
         </div>
       ) : (
@@ -43,7 +41,7 @@ export function DeleteCourseForm({ action }: DeleteCourseFormProps) {
             setConfirming(true);
           }}
         >
-          {t.delete}
+          {labels.delete}
         </Button>
       )}
     </form>

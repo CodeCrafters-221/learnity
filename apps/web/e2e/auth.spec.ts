@@ -189,6 +189,6 @@ test.describe("ADM-01 admin area", () => {
     await signIn(page, demo.admin.email);
     const response = await page.goto("/admin");
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Administration" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Indicateurs" })).toBeVisible();
   });
 });
