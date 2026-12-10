@@ -50,6 +50,16 @@ export function useEditorStatus(): EditorStatus {
   return useContext(StatusContext)?.status ?? { pending: false, failed: false };
 }
 
+/** Signale à l'en-tête une opération qui n'est pas un formulaire (envoi d'un fichier). */
+export function useReportEditorStatus(pending: boolean, failed: boolean) {
+  const source = useId();
+  const report = useContext(StatusContext)?.report;
+  useEffect(() => {
+    report?.(source, { pending, failed });
+  }, [report, source, pending, failed]);
+  useEffect(() => () => report?.(source, null), [report, source]);
+}
+
 /** Délai après la dernière frappe avant l'enregistrement. */
 const DEBOUNCE_MS = 700;
 

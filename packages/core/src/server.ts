@@ -7,12 +7,39 @@ import { createAcademicRepository } from "./academic/repository";
 import { createAcademicService } from "./academic/service";
 import { createCatalogRepository } from "./catalog/repository";
 import { createCatalogService } from "./catalog/service";
+import { createLocalStorage, type LocalStorage } from "./media/local-storage";
+import { createR2Storage, type R2StorageConfig } from "./media/r2-storage";
+import { createMediaRepository } from "./media/repository";
+import { createMediaService } from "./media/service";
+import type { StorageProvider } from "./media/storage";
+import { createFakeVideoProvider } from "./media/video";
 import { createAuditLog } from "./shared/audit.repository";
 import { getDatabase } from "./shared/database.repository";
 import { createRateLimiter } from "./shared/rate-limit";
 import { createRateLimitStore } from "./shared/rate-limit.repository";
 
-export type CoreConfig = AuthConfig & { urls: AccountsDeps["urls"] };
+/** ADM-05 : disque local en dev et en e2e, R2 quand le compte existe. */
+export type StorageConfig =
+  { driver: "local"; dir: string; routePath: string } | ({ driver: "r2" } & R2StorageConfig);
+
+export type CoreConfig = AuthConfig & {
+  urls: AccountsDeps["urls"];
+  storage: StorageConfig;
+  /** Seul le faux hébergeur existe tant que Bunny Stream ou Mux n'est pas choisi. */
+  video: "fake";
+};
+
+function createStorage(
+  config: StorageConfig,
+  secret: string,
+): {
+  storage: StorageProvider;
+  localStorage: LocalStorage | null;
+} {
+  if (config.driver === "r2") return { storage: createR2Storage(config), localStorage: null };
+  const localStorage = createLocalStorage({ dir: config.dir, routePath: config.routePath, secret });
+  return { storage: localStorage, localStorage };
+}
 
 export function createCore(config: CoreConfig) {
   const db = getDatabase(config.databaseUrl);
@@ -29,7 +56,15 @@ export function createCore(config: CoreConfig) {
     repo: createCatalogRepository(db),
     audit: createAuditLog(db),
   });
-  return { auth, accounts, academic, catalog };
+  const { storage, localStorage } = createStorage(config.storage, config.secret);
+  const media = createMediaService({
+    repo: createMediaRepository(db),
+    audit: createAuditLog(db),
+    storage,
+    video: createFakeVideoProvider(storage),
+  });
+  // `localStorage` : null avec R2 ; sinon la route /api/stockage lui passe les envois et lectures.
+  return { auth, accounts, academic, catalog, media, localStorage };
 }
 
 export type Core = ReturnType<typeof createCore>;

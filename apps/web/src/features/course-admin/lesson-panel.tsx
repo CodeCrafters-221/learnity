@@ -2,6 +2,7 @@
 
 import type { LessonType, LessonVisibility } from "@learnity/core";
 import { Input, Select } from "@learnity/ui";
+import type { ReactNode } from "react";
 
 import { Field } from "@/components/form/field";
 import { FormMessage } from "@/components/form/form-message";
@@ -24,11 +25,13 @@ type LessonPanelProps = {
   visibilities: readonly LessonVisibility[];
   action: Action;
   deleteAction: Action;
+  /** Vidéo de la leçon (ADM-05), sous les réglages comme dans la maquette. */
+  children?: ReactNode;
 };
 
 /**
  * ADM-04 : leçon ouverte dans l'éditeur (maquette « Éditeur de cours ») : titre, type, visibilité
- * et XP, enregistrés automatiquement. Vidéo, texte et PDF arrivent avec ADM-05 et ADM-06.
+ * et XP, enregistrés automatiquement, puis la vidéo (ADM-05). Le texte arrive avec ADM-06.
  */
 export function LessonPanel({
   lesson,
@@ -38,6 +41,7 @@ export function LessonPanel({
   visibilities,
   action,
   deleteAction,
+  children,
 }: LessonPanelProps) {
   const { state, formProps } = useAutosave(action);
   const errors = state.status === "error" ? (state.fieldErrors ?? {}) : {};
@@ -89,6 +93,7 @@ export function LessonPanel({
           </Field>
         </div>
       </form>
+      {children}
       <ConfirmDeleteForm
         action={deleteAction}
         labels={{ delete: t.delete, confirm: t.deleteConfirm, keep: t.keep, pending: t.deleting }}
