@@ -4,6 +4,8 @@ import {
   lessonTypes,
   lessonVisibilities,
   NotFoundError,
+  resourceAccept,
+  videoAccept,
   visibilityOf,
 } from "@learnity/core";
 import type { Metadata } from "next";
@@ -24,6 +26,14 @@ import {
   updateCourseAction,
   updateLessonAction,
 } from "@/actions/course-admin";
+import {
+  completeResourceUploadAction,
+  completeVideoUploadAction,
+  refreshVideoAction,
+  removeResourceAction,
+  requestResourceUploadAction,
+  requestVideoUploadAction,
+} from "@/actions/media-admin";
 import { categoryOptions } from "@/features/course-admin/category-options";
 import { ChapterPanel } from "@/features/course-admin/chapter-panel";
 import { ConfirmDeleteForm } from "@/features/course-admin/confirm-delete-form";
@@ -33,7 +43,9 @@ import { EditorStatusProvider } from "@/features/course-admin/editor-status";
 import { panelClasses, panelLabelClasses } from "@/features/course-admin/editor-ui";
 import { LessonPanel } from "@/features/course-admin/lesson-panel";
 import { PublicationChecklist } from "@/features/course-admin/publication-checklist";
+import { ResourcesPanel } from "@/features/course-admin/resources-panel";
 import { StructurePanel, type EditorChapter } from "@/features/course-admin/structure-panel";
+import { VideoPanel } from "@/features/course-admin/video-panel";
 import { core } from "@/lib/server";
 import { requireAdmin } from "@/lib/session";
 import { fr } from "@/messages/fr";
@@ -102,6 +114,11 @@ export default async function AdminCoursePage({ params, searchParams }: PageProp
       ? { lessonId: openLesson.lesson.id }
       : null;
 
+  // ADM-05 : vidéo et supports de la leçon ouverte.
+  const media = openLesson
+    ? await core.media.getLessonMedia(await requireAdmin(), openLesson.lesson.id)
+    : null;
+
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const published = course.status === "published";
 
@@ -136,17 +153,59 @@ export default async function AdminCoursePage({ params, searchParams }: PageProp
                 action={renameChapterAction.bind(null, course.id, openChapter.id)}
                 deleteAction={deleteChapterAction.bind(null, course.id, openChapter.id)}
               />
-            ) : openLesson ? (
-              <LessonPanel
-                key={openLesson.lesson.id}
-                lesson={openLesson.lesson}
-                chapterNumber={openLesson.chapterIndex + 1}
-                itemNumber={openLesson.lessonIndex + 1}
-                types={lessonTypes}
-                visibilities={lessonVisibilities}
-                action={updateLessonAction.bind(null, course.id, openLesson.lesson.id)}
-                deleteAction={deleteLessonAction.bind(null, course.id, openLesson.lesson.id)}
-              />
+            ) : openLesson && media ? (
+              <>
+                <LessonPanel
+                  key={openLesson.lesson.id}
+                  lesson={openLesson.lesson}
+                  chapterNumber={openLesson.chapterIndex + 1}
+                  itemNumber={openLesson.lessonIndex + 1}
+                  types={lessonTypes}
+                  visibilities={lessonVisibilities}
+                  action={updateLessonAction.bind(null, course.id, openLesson.lesson.id)}
+                  deleteAction={deleteLessonAction.bind(null, course.id, openLesson.lesson.id)}
+                >
+                  {openLesson.lesson.type === "video" ? (
+                    <VideoPanel
+                      video={media.video}
+                      accept={videoAccept}
+                      actions={{
+                        request: requestVideoUploadAction.bind(
+                          null,
+                          course.id,
+                          openLesson.lesson.id,
+                        ),
+                        complete: completeVideoUploadAction.bind(
+                          null,
+                          course.id,
+                          openLesson.lesson.id,
+                        ),
+                      }}
+                      refresh={refreshVideoAction.bind(null, course.id, openLesson.lesson.id)}
+                    />
+                  ) : null}
+                </LessonPanel>
+                <ResourcesPanel
+                  key={`supports-${openLesson.lesson.id}`}
+                  resources={media.resources.map((resource) => ({
+                    ...resource,
+                    remove: removeResourceAction.bind(null, course.id, resource.id),
+                  }))}
+                  accept={resourceAccept}
+                  actions={{
+                    request: requestResourceUploadAction.bind(
+                      null,
+                      course.id,
+                      openLesson.lesson.id,
+                    ),
+                    complete: completeResourceUploadAction.bind(
+                      null,
+                      course.id,
+                      openLesson.lesson.id,
+                    ),
+                  }}
+                />
+              </>
             ) : (
               <section aria-labelledby="vide-titre" className={panelClasses}>
                 <h1

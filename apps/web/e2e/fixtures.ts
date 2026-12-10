@@ -90,3 +90,22 @@ export async function keyboardMove(page: Page, handleName: string, key: "ArrowUp
   await expect(live).toContainText("déposé");
   await saved;
 }
+
+function mp4Box(type: string, body: Buffer): Buffer {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + body.length, 0);
+  header.write(type, 4, "ascii");
+  return Buffer.concat([header, body]);
+}
+
+/** ADM-05 : MP4 minimal (ftyp, mdat, moov › mvhd) dont le faux hébergeur lit la durée. */
+export function fakeMp4(seconds: number): Buffer {
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12); // timescale
+  mvhd.writeUInt32BE(seconds * 1000, 16); // durée
+  return Buffer.concat([
+    mp4Box("ftyp", Buffer.concat([Buffer.from("isom"), Buffer.alloc(4), Buffer.from("isomavc1")])),
+    mp4Box("mdat", Buffer.alloc(256 * 1024)),
+    mp4Box("moov", mp4Box("mvhd", mvhd)),
+  ]);
+}

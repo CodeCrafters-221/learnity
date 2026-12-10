@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { demo, keyboardMove, signIn, useFreshIp } from "./fixtures";
+import { demo, fakeMp4, keyboardMove, signIn, useFreshIp } from "./fixtures";
 
-// ADM-02, ADM-03, ADM-04 : indicateurs, formations et éditeur de cours de l'admin. Les tests tournent en parallèle (desktop et 390 px) sur la même
+// ADM-02 à ADM-05 : indicateurs, formations et éditeur de cours de l'admin. Les tests tournent en parallèle (desktop et 390 px) sur la même
 // base : chacun crée son propre brouillon avec un suffixe unique, puis le supprime (suppression
 // logique). On ne publie ni ne dépublie les cours du seed, que d'autres tests lisent.
 // Chaque enregistrement fait un aller-retour vers la base distante (Neon) : il peut dépasser 5 s
@@ -196,6 +196,84 @@ test.describe("ADM-03 courses admin", () => {
     await page.getByRole("button", { name: "Oui, supprimer ce cours" }).click();
     await server(page).toHaveURL(/\/admin\/cours$/);
     await expect(page.getByText(title)).toHaveCount(0);
+  });
+
+  test("ADM-05 uploads a lesson video and its resources, then removes them", async ({ page }) => {
+    test.setTimeout(120_000);
+    const title = `E2E médias ${unique()}`;
+    await page.goto("/admin/cours/nouveau");
+    await page.getByLabel("Titre du cours").fill(title);
+    await page.getByLabel("Catégorie").selectOption({ label: "Développement web › React" });
+    await page.getByRole("button", { name: "Créer le brouillon" }).click();
+    await server(page.getByRole("button", { name: "+ Chapitre" })).toBeVisible();
+    await page.getByRole("button", { name: "+ Chapitre" }).click();
+    await server(page.getByRole("button", { name: "+ Leçon" })).toBeVisible();
+    await page.getByRole("button", { name: "+ Leçon" }).click();
+    await server(page.getByRole("heading", { level: 1, name: "Nouvelle leçon" })).toBeVisible();
+    await expect(page.getByText("Aucune vidéo pour cette leçon")).toBeVisible();
+
+    const lesson = page.getByRole("region", { name: "Nouvelle leçon" });
+    const supports = page.getByRole("region", { name: "Supports PDF" });
+
+    // Vidéo : envoi direct, puis « encodage » du faux hébergeur, relevé automatiquement.
+    await lesson.locator('input[type="file"]').setInputFiles({
+      name: "usestate-etat-composant.mp4",
+      mimeType: "video/mp4",
+      buffer: fakeMp4(980),
+    });
+    await server(lesson.getByText("usestate-etat-composant.mp4", { exact: true })).toBeVisible();
+    await server(lesson.getByText("Encodé · 16:20")).toBeVisible();
+    await expect(lesson.getByRole("button", { name: "Remplacer la vidéo" })).toBeVisible();
+
+    // Un format refusé est expliqué, sans rien envoyer.
+    await lesson.locator('input[type="file"]').setInputFiles({
+      name: "intro.avi",
+      mimeType: "video/x-msvideo",
+      buffer: Buffer.from("avi"),
+    });
+    await server(lesson.getByRole("alert")).toHaveText(/MP4, MOV ou WebM/);
+
+    // Supports : un PDF et un .zip, réservés aux droits payants ; un faux PDF est refusé.
+    const supportInput = supports.locator('input[type="file"]');
+    await supportInput.setInputFiles({
+      name: "fiche-usestate.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.7 fiche"),
+    });
+    await server(
+      supports.getByRole("listitem").filter({ hasText: "fiche-usestate.pdf" }),
+    ).toBeVisible();
+    await supportInput.setInputFiles({
+      name: "faux.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("<html>pas un pdf</html>"),
+    });
+    await server(supports.getByRole("alert")).toHaveText(/pas un vrai PDF/);
+    await supportInput.setInputFiles({
+      name: "projet-compteur.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]),
+    });
+    await server(supports.getByRole("listitem")).toHaveCount(2);
+    await expect(supports.getByText("Premium ou achat")).toHaveCount(2);
+
+    // Tout tient après rechargement.
+    await page.reload();
+    await server(lesson.getByText("Encodé · 16:20")).toBeVisible();
+    await expect(supports.getByRole("listitem")).toHaveCount(2);
+    await expectAccessible(page);
+
+    // Retirer un support, en deux temps.
+    const pdfRow = supports.getByRole("listitem").filter({ hasText: "fiche-usestate.pdf" });
+    await pdfRow.getByRole("button", { name: "Retirer" }).click();
+    await pdfRow.getByRole("button", { name: "Oui, retirer fiche-usestate.pdf" }).click();
+    await server(supports.getByRole("listitem")).toHaveCount(1);
+    await expect(supports.getByText("projet-compteur.zip")).toBeVisible();
+
+    // Nettoyage : suppression du brouillon.
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("button", { name: "Oui, supprimer ce cours" }).click();
+    await server(page).toHaveURL(/\/admin\/cours$/);
   });
 });
 

@@ -8,6 +8,8 @@ const baseURL = `http://localhost:${port}`;
 // Les e-mails partent dans ce dossier (transport « outbox ») : les tests y lisent les liens de
 // vérification et de réinitialisation. Aucun e-mail réel n'est envoyé.
 const outboxDir = path.resolve(import.meta.dirname, "e2e/.outbox");
+// ADM-05 : fichiers envoyés pendant les tests (stockage local), à part de ceux du dev.
+const storageDir = path.resolve(import.meta.dirname, "e2e/.storage");
 
 // Les tests e2e utilisent la base de .env.local (ta branche Neon dev-<prénom>) : voir docs/DEPLOIEMENT.md.
 export default defineConfig({
@@ -36,6 +38,8 @@ export default defineConfig({
     env: {
       EMAIL_TRANSPORT: "outbox",
       EMAIL_OUTBOX_DIR: outboxDir,
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: storageDir,
       BETTER_AUTH_URL: baseURL,
       NEXT_PUBLIC_APP_URL: baseURL,
     },

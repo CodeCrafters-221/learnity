@@ -1,5 +1,5 @@
 // Métier pur de Learnity : un dossier par module. Ce fichier expose l'API publique de core.
-export { createCore, type Core, type CoreConfig } from "./server";
+export { createCore, type Core, type CoreConfig, type StorageConfig } from "./server";
 
 export type { AccountMailer, SessionUser } from "./accounts/auth-gateway";
 export { assertAdmin, isActiveUser } from "./accounts/policies";
@@ -66,6 +66,21 @@ export {
   type TagInput,
   visibilityOf,
 } from "./catalog/schemas";
+export {
+  MAX_VIDEO_BYTES,
+  resourceAccept,
+  resourceFormats,
+  uploadRequestSchema,
+  videoAccept,
+  type FileResourceKind,
+  type LessonMedia,
+  type LessonResource,
+  type LessonVideo,
+  type MediaStatus,
+  type UploadRequest,
+  type UploadTicket,
+} from "./media/schemas";
+
 export { slugify } from "./shared/slug";
 
 export {

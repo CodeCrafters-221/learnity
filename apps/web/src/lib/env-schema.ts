@@ -42,6 +42,17 @@ export const envSchema = z
     EMAIL_FROM: z.string().min(3).default("Learnity <no-reply@localhost>"),
     RESEND_API_KEY: z.string().startsWith("re_").optional(),
 
+    // ADM-05 : local = disque du serveur (dev, e2e) ; r2 = Cloudflare R2 (S3 compatible).
+    STORAGE_DRIVER: z.enum(["local", "r2"]).default("local"),
+    // Dossier des fichiers en mode local, relatif au dossier de lancement (apps/web).
+    STORAGE_LOCAL_DIR: z.string().min(1).default(".storage"),
+    R2_ACCOUNT_ID: z.string().min(1).optional(),
+    R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    R2_BUCKET: z.string().min(1).optional(),
+    // Bunny Stream ou Mux s'ajouteront à la liste une fois choisis (PLAN_V1, décision du 5/12).
+    VIDEO_PROVIDER: z.enum(["fake"]).default("fake"),
+
     NEXT_PUBLIC_APP_URL: url(),
   })
   .superRefine((env, ctx) => {
@@ -65,6 +76,22 @@ export const envSchema = z
         path: ["EMAIL_OUTBOX_DIR"],
         message: "Obligatoire quand EMAIL_TRANSPORT=outbox.",
       });
+    }
+    if (env.STORAGE_DRIVER === "r2") {
+      for (const name of [
+        "R2_ACCOUNT_ID",
+        "R2_ACCESS_KEY_ID",
+        "R2_SECRET_ACCESS_KEY",
+        "R2_BUCKET",
+      ] as const) {
+        if (!env[name]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name],
+            message: "Obligatoire quand STORAGE_DRIVER=r2.",
+          });
+        }
+      }
     }
     // En production, un e-mail de vérification qui part dans la console serait perdu.
     if (env.VERCEL_ENV === "production" && env.EMAIL_TRANSPORT !== "resend") {

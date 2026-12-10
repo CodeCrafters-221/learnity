@@ -24,6 +24,8 @@ export const routes = {
   adminCategories: "/admin/categories",
   adminCourses: "/admin/cours",
   adminNewCourse: "/admin/cours/nouveau",
+  // ADM-05 : envois et lectures signés du stockage local (dev, e2e).
+  storageApi: "/api/stockage",
 } as const;
 
 /**

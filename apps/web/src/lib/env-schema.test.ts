@@ -75,4 +75,26 @@ describe("NFR-04 environment validation", () => {
       }),
     ).toThrowError(/BETTER_AUTH_URL/);
   });
+
+  it("ADM-05 stores files on local disk by default, with the fake video host", () => {
+    const env = parseEnv(valid);
+    expect(env.STORAGE_DRIVER).toBe("local");
+    expect(env.STORAGE_LOCAL_DIR).toBe(".storage");
+    expect(env.VIDEO_PROVIDER).toBe("fake");
+  });
+
+  it("ADM-05 requires every R2 variable when STORAGE_DRIVER=r2", () => {
+    expect(() => parseEnv({ ...valid, STORAGE_DRIVER: "r2", R2_BUCKET: "learnity" })).toThrowError(
+      /R2_ACCOUNT_ID[\s\S]*R2_ACCESS_KEY_ID[\s\S]*R2_SECRET_ACCESS_KEY/,
+    );
+    const env = parseEnv({
+      ...valid,
+      STORAGE_DRIVER: "r2",
+      R2_ACCOUNT_ID: "compte",
+      R2_ACCESS_KEY_ID: "cle",
+      R2_SECRET_ACCESS_KEY: "secret",
+      R2_BUCKET: "learnity",
+    });
+    expect(env.STORAGE_DRIVER).toBe("r2");
+  });
 });

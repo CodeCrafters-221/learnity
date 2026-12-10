@@ -101,10 +101,39 @@ Une URL de preview par pull request, avec sa propre base ; la production suit `m
    | `EMAIL_TRANSPORT`                          | `console` (e-mails dans les logs Vercel)                       | `resend`                                    |
    | `RESEND_API_KEY`, `EMAIL_FROM`             | —                                                              | clé Resend et expéditeur du domaine vérifié |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | facultatif                                                     | si la connexion Google est ouverte          |
+   | `STORAGE_DRIVER` et `R2_*`                 | `r2` avec un bucket de test (voir « Fichiers » ci-dessous)     | `r2` avec le bucket de production           |
 
    Ne jamais copier une valeur de production dans la preview (AGENTS.md).
 
 5. **Protection des previews** : laisser **Deployment Protection › Vercel Authentication** activée. Les previews contiennent les comptes de démo du seed, dont le mot de passe est dans le dépôt.
+
+### Fichiers et vidéos (ADM-05)
+
+Les fichiers (PDF, code source, vidéos du faux hébergeur) passent par `StorageProvider` :
+
+- **En local et en e2e** : `STORAGE_DRIVER=local`. Les fichiers vont dans `apps/web/.storage` (e2e : `apps/web/e2e/.storage`), jamais commités, et la route `/api/stockage` sert les URL signées.
+- **Sur Vercel** : `STORAGE_DRIVER=r2`. Le disque d'une fonction Vercel est en lecture seule et n'est pas partagé d'une instance à l'autre : le mode `local` n'y fonctionne pas.
+
+Mise en place de R2 (une fois, par le propriétaire du compte Cloudflare) :
+
+1. Cloudflare › R2 › créer deux buckets privés : `learnity-preview` et `learnity-production`.
+2. R2 › Manage API tokens › un jeton « Object Read & Write » par bucket. Renseigner `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` et `R2_BUCKET` dans Vercel, preview et production séparément.
+3. Bucket › Settings › CORS : le navigateur envoie les fichiers directement au bucket.
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://<domaine de production>", "https://*.vercel.app"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   Pour le bucket de production, ne garder que le domaine de production.
+
+L'hébergeur vidéo reste `VIDEO_PROVIDER=fake` (vidéo stockée telle quelle, durée lue dans le MP4) tant que Bunny Stream ou Mux n'est pas choisi.
 
 ### Ce que fait chaque build (`apps/web/scripts/vercel-build.mjs`)
 

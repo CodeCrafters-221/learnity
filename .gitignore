@@ -44,3 +44,6 @@ Thumbs.db
 
 # Boîte d'e-mails des tests e2e (transport « outbox »).
 apps/web/e2e/.outbox/
+
+# Fichiers envoyés en local (STORAGE_DRIVER=local, ADM-05)
+.storage/
