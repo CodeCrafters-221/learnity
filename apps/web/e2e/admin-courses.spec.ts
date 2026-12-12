@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { demo, fakeMp4, keyboardMove, signIn, useFreshIp } from "./fixtures";
 
-// ADM-02 à ADM-05 : indicateurs, formations et éditeur de cours de l'admin. Les tests tournent en parallèle (desktop et 390 px) sur la même
+// ADM-02 à ADM-06 : indicateurs, formations et éditeur de cours de l'admin. Les tests tournent en parallèle (desktop et 390 px) sur la même
 // base : chacun crée son propre brouillon avec un suffixe unique, puis le supprime (suppression
 // logique). On ne publie ni ne dépublie les cours du seed, que d'autres tests lisent.
 // Chaque enregistrement fait un aller-retour vers la base distante (Neon) : il peut dépasser 5 s
@@ -216,7 +216,7 @@ test.describe("ADM-03 courses admin", () => {
     const supports = page.getByRole("region", { name: "Supports PDF" });
 
     // Vidéo : envoi direct, puis « encodage » du faux hébergeur, relevé automatiquement.
-    await lesson.locator('input[type="file"]').setInputFiles({
+    await lesson.locator('input[type="file"][accept*="video"]').setInputFiles({
       name: "usestate-etat-composant.mp4",
       mimeType: "video/mp4",
       buffer: fakeMp4(980),
@@ -226,7 +226,7 @@ test.describe("ADM-03 courses admin", () => {
     await expect(lesson.getByRole("button", { name: "Remplacer la vidéo" })).toBeVisible();
 
     // Un format refusé est expliqué, sans rien envoyer.
-    await lesson.locator('input[type="file"]').setInputFiles({
+    await lesson.locator('input[type="file"][accept*="video"]').setInputFiles({
       name: "intro.avi",
       mimeType: "video/x-msvideo",
       buffer: Buffer.from("avi"),
@@ -269,6 +269,106 @@ test.describe("ADM-03 courses admin", () => {
     await pdfRow.getByRole("button", { name: "Oui, retirer fiche-usestate.pdf" }).click();
     await server(supports.getByRole("listitem")).toHaveCount(1);
     await expect(supports.getByText("projet-compteur.zip")).toBeVisible();
+
+    // Nettoyage : suppression du brouillon.
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await page.getByRole("button", { name: "Oui, supprimer ce cours" }).click();
+    await server(page).toHaveURL(/\/admin\/cours$/);
+  });
+});
+
+// Image PNG de 1 × 1 pixel, vraie signature PNG.
+const tinyPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test.describe("ADM-06 lesson content editor", () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, demo.admin.email);
+  });
+
+  test("ADM-06 writes a lesson summary with code, callout, list and image, saved automatically", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto("/admin/cours/nouveau");
+    await page.getByLabel("Titre du cours").fill(`E2E résumé ${unique()}`);
+    await page.getByLabel("Catégorie").selectOption({ label: "Développement web › React" });
+    await page.getByRole("button", { name: "Créer le brouillon" }).click();
+    await server(page.getByRole("button", { name: "+ Chapitre" })).toBeVisible();
+    await page.getByRole("button", { name: "+ Chapitre" }).click();
+    await server(page.getByRole("button", { name: "+ Leçon" })).toBeVisible();
+    await page.getByRole("button", { name: "+ Leçon" }).click();
+    await server(page.getByRole("heading", { level: 1, name: "Nouvelle leçon" })).toBeVisible();
+
+    const toolbar = page.getByRole("toolbar", { name: "Mise en forme" });
+    const editor = page.getByRole("textbox", { name: "Résumé de la leçon" });
+    await expect(editor).toBeVisible();
+
+    // Paragraphe avec un mot surligné, puis une liste par le raccourci « - ».
+    await editor.click();
+    await editor.pressSequentially("Le hook ");
+    await toolbar.getByRole("button", { name: "Surligner" }).click();
+    await editor.pressSequentially("useState");
+    await toolbar.getByRole("button", { name: "Surligner" }).click();
+    await editor.pressSequentially(" garde une valeur.");
+    await editor.press("Enter");
+    await editor.pressSequentially("- une valeur par appel");
+    await expect(editor.getByRole("listitem")).toHaveText("une valeur par appel");
+    await editor.press("Enter");
+    await editor.press("Enter");
+
+    // Bloc de code en TypeScript, puis un encadré « À retenir ».
+    await toolbar.getByLabel("Langage").selectOption({ label: "TypeScript" });
+    await toolbar.getByRole("button", { name: "Bloc de code" }).click();
+    await editor.pressSequentially("const [count, setCount] = useState(0);");
+    await expect(toolbar.getByRole("button", { name: "Bloc de code" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await editor.press("Enter");
+    await editor.press("Enter");
+    await editor.press("Enter");
+    await toolbar.getByRole("button", { name: "Encadré à retenir" }).click();
+    await editor.pressSequentially("Ne modifie jamais l'état directement.");
+
+    // Image : envoyée au stockage, insérée seulement avec sa description.
+    await toolbar.locator('input[type="file"]').setInputFiles({
+      name: "cycle-de-rendu.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+    const alt = page.getByLabel("Décris l'image (texte alternatif)");
+    await server(alt).toBeFocused();
+    await page.getByRole("button", { name: "Insérer l'image" }).click();
+    await expect(page.getByText("Décris l'image pour l'insérer.")).toBeVisible();
+    await alt.fill("Schéma du cycle de rendu");
+    // L'enregistrement attendu est celui qui contient l'image, pas un envoi plus ancien.
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        (response.request().postData() ?? "").includes("Schéma du cycle de rendu"),
+    );
+    await page.getByRole("button", { name: "Insérer l'image" }).click();
+    await expect(editor.getByRole("img", { name: "Schéma du cycle de rendu" })).toBeVisible();
+
+    // Enregistrement automatique (sans refus), puis tout tient après rechargement.
+    await saved;
+    await server(page.getByRole("banner").getByRole("status")).toHaveText(
+      /enregistré automatiquement/,
+    );
+    await expect(page.getByText(/pas pu être lu|plus disponible/)).toHaveCount(0);
+    await page.reload();
+    await server(editor.locator("mark")).toHaveText("useState");
+    await expect(editor.getByRole("listitem")).toHaveText("une valeur par appel");
+    await expect(editor.locator("pre")).toHaveText("const [count, setCount] = useState(0);");
+    await expect(editor.getByText("À RETENIR")).toBeVisible();
+    await expect(editor.getByText("Ne modifie jamais l'état directement.")).toBeVisible();
+    await expect(editor.getByRole("img", { name: "Schéma du cycle de rendu" })).toBeVisible();
+    await editor.locator("pre").click();
+    await expect(toolbar.getByLabel("Langage")).toHaveValue("typescript");
+    await expectAccessible(page);
 
     // Nettoyage : suppression du brouillon.
     await page.getByRole("button", { name: "Supprimer", exact: true }).click();

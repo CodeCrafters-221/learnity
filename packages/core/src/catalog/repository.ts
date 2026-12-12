@@ -16,6 +16,7 @@ import {
 } from "@learnity/db";
 
 import type { Database } from "../shared/database.repository";
+import { hasLessonContent } from "./content";
 import type {
   CourseForEdit,
   CourseKind,
@@ -287,7 +288,7 @@ export function createCatalogRepository(db: Database): CatalogRepository {
               type: lesson.type satisfies LessonType,
               previewRank: lesson.previewRank,
               hasReadyVideo: lesson.videoStatus === "ready",
-              hasTextContent: hasDocumentContent(lesson.content),
+              hasTextContent: hasLessonContent(lesson.content),
             })),
         })),
       };
@@ -458,17 +459,4 @@ export function createCatalogRepository(db: Database): CatalogRepository {
       });
     },
   };
-}
-
-// Un document Tiptap vide est `{ type: "doc", content: [{ type: "paragraph" }] }`.
-function hasDocumentContent(content: Record<string, unknown> | null): boolean {
-  if (!content) return false;
-  const blocks = content["content"];
-  if (!Array.isArray(blocks)) return false;
-  return blocks.some(
-    (block: unknown) =>
-      typeof block === "object" &&
-      block !== null &&
-      ("content" in block || ("type" in block && block.type !== "paragraph")),
-  );
 }

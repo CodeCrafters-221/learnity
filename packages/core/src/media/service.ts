@@ -8,16 +8,28 @@ import type { SessionUser } from "../accounts/auth-gateway";
 import { assertAdmin } from "../accounts/policies";
 import type { AuditLog } from "../shared/audit.repository";
 import { NotFoundError, ValidationError } from "../shared/errors";
+import {
+  hasLessonContent,
+  imagesOf,
+  lessonContentSchema,
+  MAX_CONTENT_CHARS,
+  withImageUrls,
+  type EditorContent,
+} from "../catalog/content";
 import type { AssetRow, LessonTarget, MediaRepository } from "./repository";
 import {
   extensionOf,
+  imageFormats,
+  MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   resourceFormats,
   uploadRequestSchema,
   videoFormats,
   type LessonMedia,
   type MediaStatus,
+  type ImageExtension,
   type ResourceExtension,
+  type UploadedImage,
   type UploadTicket,
 } from "./schemas";
 import { UPLOAD_URL_TTL_SEC, type StorageProvider } from "./storage";
@@ -39,6 +51,17 @@ const SIGNATURES: Record<ResourceExtension, Uint8Array[]> = {
   zip: [new Uint8Array([0x50, 0x4b, 0x03, 0x04]), new Uint8Array([0x50, 0x4b, 0x05, 0x06])],
 };
 
+/** Images : PNG, JPEG, puis WebP (« RIFF » … « WEBP »). */
+function isImageFile(extension: ImageExtension, head: Uint8Array): boolean {
+  const ascii = (start: number, end: number) => String.fromCharCode(...head.subarray(start, end));
+  if (extension === "png") return startsWith(head, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+  if (extension === "webp") return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+  return startsWith(head, new Uint8Array([0xff, 0xd8, 0xff]));
+}
+
+/** Durée de validité de l'URL d'une image dans l'éditeur (la page est relue bien avant). */
+const IMAGE_URL_TTL_SEC = 60 * 60;
+
 const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
 function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
@@ -47,6 +70,10 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
 
 function isVideoExtension(extension: string): extension is keyof typeof videoFormats {
   return Object.hasOwn(videoFormats, extension);
+}
+
+function isImageExtension(extension: string): extension is ImageExtension {
+  return Object.hasOwn(imageFormats, extension);
 }
 
 function isResourceExtension(extension: string): extension is ResourceExtension {
@@ -274,6 +301,147 @@ export function createMediaService({ repo, audit, storage, video }: MediaDeps) {
         data: { resourceId: resource.id, filename: asset.filename },
       });
       return resource;
+    },
+
+    /** ADM-06 : « Résumé de la leçon » pour l'éditeur, images avec leur URL signée. */
+    async getLessonContent(actor: SessionUser | null, lessonId: string): Promise<EditorContent> {
+      assertAdmin(actor);
+      await lessonOrThrow(lessonId);
+      const parsed = lessonContentSchema.safeParse(await repo.getLessonContent(lessonId));
+      if (!parsed.success) return { type: "doc", content: [] };
+      const ids = [...new Set(imagesOf(parsed.data).map((node) => node.attrs.assetId))];
+      const assets = await repo.findAssets(ids);
+      const urls = new Map(
+        await Promise.all(
+          assets.map(
+            async (asset) =>
+              [
+                asset.id,
+                await storage.createDownloadUrl({
+                  key: asset.providerRef,
+                  filename: asset.filename,
+                  expiresInSec: IMAGE_URL_TTL_SEC,
+                }),
+              ] as const,
+          ),
+        ),
+      );
+      return withImageUrls(parsed.data, (assetId) => urls.get(assetId));
+    },
+
+    /** ADM-06 : enregistrement automatique du « Résumé de la leçon ». */
+    async saveLessonContent(
+      actor: SessionUser | null,
+      lessonId: string,
+      input: unknown,
+    ): Promise<void> {
+      assertAdmin(actor);
+      const lesson = await lessonOrThrow(lessonId);
+      if (JSON.stringify(input ?? null).length > MAX_CONTENT_CHARS) {
+        throw new ValidationError("Ce texte est trop long : découpe-le en plusieurs leçons.");
+      }
+      const parsed = lessonContentSchema.safeParse(input);
+      if (!parsed.success) {
+        const altMissing = parsed.error.issues.some((issue) => issue.path.at(-1) === "alt");
+        throw new ValidationError(
+          altMissing
+            ? "Décris chaque image (texte alternatif) pour l'enregistrer."
+            : "Ce contenu n'a pas pu être lu. Recharge la page, puis recommence.",
+        );
+      }
+      const ids = [...new Set(imagesOf(parsed.data).map((node) => node.attrs.assetId))];
+      const images = await repo.findAssets(ids);
+      if (
+        images.length !== ids.length ||
+        images.some((a) => a.kind !== "image" || a.status !== "ready")
+      ) {
+        throw new ValidationError(
+          "Une image n'est plus disponible. Retire-la, puis ajoute-la de nouveau.",
+        );
+      }
+      // Un cours publié doit rester publiable : une leçon texte n'y devient jamais vide.
+      if (
+        lesson.courseStatus === "published" &&
+        lesson.type === "text" &&
+        !hasLessonContent(parsed.data)
+      ) {
+        throw new ValidationError(
+          "Ce cours est publié : une leçon texte ne peut pas être vide. Repasse le cours en brouillon pour la vider.",
+        );
+      }
+      await repo.setLessonContent(lesson.id, parsed.data);
+    },
+
+    /** ADM-06 : 1. image annoncée (PNG, JPEG ou WebP) : URL d'envoi au stockage. */
+    async requestImageUpload(
+      actor: SessionUser | null,
+      lessonId: string,
+      input: unknown,
+    ): Promise<UploadTicket> {
+      assertAdmin(actor);
+      await lessonOrThrow(lessonId);
+      const { filename, sizeBytes } = parseUpload(input);
+      const extension = extensionOf(filename);
+      if (!isImageExtension(extension)) {
+        throw new ValidationError("Formats acceptés : PNG, JPEG ou WebP.", "file");
+      }
+      if (sizeBytes > MAX_IMAGE_BYTES) {
+        throw new ValidationError(
+          `Image trop lourde : ${megabytes(MAX_IMAGE_BYTES)} Mo au plus.`,
+          "file",
+        );
+      }
+      const contentType = imageFormats[extension];
+      const key = `images/${randomUUID()}.${extension}`;
+      const upload = await storage.createUploadUrl({
+        key,
+        contentType,
+        sizeBytes,
+        expiresInSec: UPLOAD_URL_TTL_SEC,
+      });
+      const { id } = await repo.insertAsset({
+        kind: "image",
+        provider: storage.name,
+        providerRef: key,
+        status: "pending",
+        filename,
+        mimeType: contentType,
+        sizeBytes,
+        uploadedBy: actor.id,
+      });
+      return { assetId: id, ...upload };
+    },
+
+    /** ADM-06 : 3. image envoyée et vérifiée ; l'éditeur l'insère avec l'URL renvoyée. */
+    async completeImageUpload(
+      actor: SessionUser | null,
+      lessonId: string,
+      assetId: string,
+    ): Promise<UploadedImage> {
+      assertAdmin(actor);
+      await lessonOrThrow(lessonId);
+      const asset = await pendingAssetOrThrow(actor, assetId, "image");
+      const extension = extensionOf(asset.providerRef);
+      if (!isImageExtension(extension)) throw new NotFoundError("media");
+      const file = await storage.stat(asset.providerRef);
+      if (!file || file.sizeBytes !== asset.sizeBytes) {
+        await discard(asset);
+        throw new ValidationError("L'envoi de l'image a été coupé. Relance-le.", "file");
+      }
+      if (!isImageFile(extension, await storage.readRange(asset.providerRef, 0, 12))) {
+        await discard(asset);
+        throw new ValidationError(
+          "Ce fichier n'est pas une image PNG, JPEG ou WebP. Vérifie-le, puis relance l'envoi.",
+          "file",
+        );
+      }
+      await repo.updateAsset(asset.id, { status: "ready" });
+      const url = await storage.createDownloadUrl({
+        key: asset.providerRef,
+        filename: asset.filename,
+        expiresInSec: IMAGE_URL_TTL_SEC,
+      });
+      return { assetId: asset.id, url };
     },
 
     /** « Retirer » : le support disparaît de la leçon, et son fichier du stockage. */

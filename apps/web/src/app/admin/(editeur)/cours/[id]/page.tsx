@@ -1,8 +1,10 @@
 import {
+  codeLanguages,
   courseFormats,
   courseLevels,
   lessonTypes,
   lessonVisibilities,
+  imageAccept,
   NotFoundError,
   resourceAccept,
   videoAccept,
@@ -27,12 +29,15 @@ import {
   updateLessonAction,
 } from "@/actions/course-admin";
 import {
+  completeImageUploadAction,
   completeResourceUploadAction,
   completeVideoUploadAction,
   refreshVideoAction,
   removeResourceAction,
+  requestImageUploadAction,
   requestResourceUploadAction,
   requestVideoUploadAction,
+  saveLessonContentAction,
 } from "@/actions/media-admin";
 import { categoryOptions } from "@/features/course-admin/category-options";
 import { ChapterPanel } from "@/features/course-admin/chapter-panel";
@@ -41,6 +46,7 @@ import { CourseSettingsForm } from "@/features/course-admin/course-settings-form
 import { EditorHeader } from "@/features/course-admin/editor-header";
 import { EditorStatusProvider } from "@/features/course-admin/editor-status";
 import { panelClasses, panelLabelClasses } from "@/features/course-admin/editor-ui";
+import { LessonContentEditor } from "@/features/course-admin/lesson-content-editor";
 import { LessonPanel } from "@/features/course-admin/lesson-panel";
 import { PublicationChecklist } from "@/features/course-admin/publication-checklist";
 import { ResourcesPanel } from "@/features/course-admin/resources-panel";
@@ -114,10 +120,14 @@ export default async function AdminCoursePage({ params, searchParams }: PageProp
       ? { lessonId: openLesson.lesson.id }
       : null;
 
-  // ADM-05 : vidéo et supports de la leçon ouverte.
-  const media = openLesson
-    ? await core.media.getLessonMedia(await requireAdmin(), openLesson.lesson.id)
-    : null;
+  // ADM-05, ADM-06 : vidéo, supports et « Résumé de la leçon » de la leçon ouverte.
+  const admin = await requireAdmin();
+  const [media, content] = openLesson
+    ? await Promise.all([
+        core.media.getLessonMedia(admin, openLesson.lesson.id),
+        core.media.getLessonContent(admin, openLesson.lesson.id),
+      ])
+    : [null, null];
 
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const published = course.status === "published";
@@ -182,6 +192,26 @@ export default async function AdminCoursePage({ params, searchParams }: PageProp
                         ),
                       }}
                       refresh={refreshVideoAction.bind(null, course.id, openLesson.lesson.id)}
+                    />
+                  ) : null}
+                  {content ? (
+                    <LessonContentEditor
+                      initial={content}
+                      languages={codeLanguages}
+                      imageAccept={imageAccept}
+                      save={saveLessonContentAction.bind(null, course.id, openLesson.lesson.id)}
+                      imageActions={{
+                        request: requestImageUploadAction.bind(
+                          null,
+                          course.id,
+                          openLesson.lesson.id,
+                        ),
+                        complete: completeImageUploadAction.bind(
+                          null,
+                          course.id,
+                          openLesson.lesson.id,
+                        ),
+                      }}
                     />
                   ) : null}
                 </LessonPanel>
