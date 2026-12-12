@@ -1,2 +1,83 @@
 @import "tailwindcss";
 @import "@learnity/ui/theme.css";
+
+/*
+ * ADM-06 : contenu d'une leçon (« Résumé de la leçon »), dans l'éditeur et, au sprint 2, sur la
+ * page leçon. Rendu de la maquette : bloc de code encre, encadré « À retenir », surligneur.
+ */
+@layer components {
+  .lesson-content {
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .lesson-content > * + *,
+  .lesson-content li > * + *,
+  .lesson-callout [data-node-view-content] > div > * + * {
+    margin-top: 10px;
+  }
+  .lesson-content p {
+    margin: 0;
+  }
+  .lesson-content h2 {
+    margin: 18px 0 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .lesson-content ul,
+  .lesson-content ol {
+    margin: 0;
+    padding-left: 24px;
+  }
+  .lesson-content ul {
+    list-style: disc;
+  }
+  .lesson-content ol {
+    list-style: decimal;
+  }
+  .lesson-content mark {
+    background: var(--surligneur);
+    color: var(--on-surligneur);
+  }
+  .lesson-content code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  .lesson-content pre {
+    margin: 10px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--inverse-fg);
+    font: 500 13px/1.6 var(--font-mono);
+    overflow-x: auto;
+  }
+  .lesson-content pre code {
+    font-size: inherit;
+  }
+  .lesson-content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+  }
+  .lesson-content img.ProseMirror-selectednode {
+    outline: 3px solid var(--declic);
+    outline-offset: 2px;
+  }
+  .lesson-callout {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .lesson-callout-label {
+    margin: 0 0 8px;
+    font: 600 13px/1 var(--font-mono);
+    letter-spacing: 1px;
+    color: var(--on-declic-soft);
+    user-select: none;
+  }
+}

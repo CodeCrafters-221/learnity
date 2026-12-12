@@ -20,6 +20,17 @@ export const resourceFormats = {
   zip: { contentType: "application/zip", kind: "source_code", maxBytes: 50 * MB },
 } as const;
 
+/** Images d'une leçon (ADM-06), insérées dans le « Résumé de la leçon ». */
+export const imageFormats = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+} as const;
+
+export const MAX_IMAGE_BYTES = 5 * MB;
+
+export type ImageExtension = keyof typeof imageFormats;
 export type ResourceExtension = keyof typeof resourceFormats;
 export type FileResourceKind = (typeof resourceFormats)[ResourceExtension]["kind"];
 export type MediaStatus = "pending" | "processing" | "ready" | "failed";
@@ -27,6 +38,9 @@ export type MediaStatus = "pending" | "processing" | "ready" | "failed";
 /** Pour l'attribut `accept` des champs fichier. */
 export const videoAccept = Object.entries(videoFormats)
   .flatMap(([extension, type]) => [`.${extension}`, type])
+  .join(",");
+export const imageAccept = Object.keys(imageFormats)
+  .map((extension) => `.${extension}`)
   .join(",");
 export const resourceAccept = Object.keys(resourceFormats)
   .map((extension) => `.${extension}`)
@@ -65,6 +79,9 @@ export type LessonResource = {
 };
 
 export type LessonMedia = { video: LessonVideo | null; resources: LessonResource[] };
+
+/** Image envoyée et vérifiée : l'éditeur l'insère avec cette URL (signée, de courte durée). */
+export type UploadedImage = { assetId: string; url: string };
 
 /** Réponse à « je veux envoyer ce fichier » : où et comment l'envoyer, et l'asset à confirmer. */
 export type UploadTicket = {

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 import type { SessionUser } from "../accounts/auth-gateway";
@@ -26,15 +28,15 @@ const ids = { video: "lesson-video", text: "lesson-text", deleted: "lesson-gone"
 type StoredResource = ResourceRow & { kind: FileResourceKind; title: string };
 
 function memoryRepo() {
-  const lessons = new Map<string, LessonTarget & { durationSec: number }>([
-    [
-      ids.video,
-      { id: ids.video, courseId: "course-1", type: "video", videoAssetId: null, durationSec: 0 },
-    ],
-    [
-      ids.text,
-      { id: ids.text, courseId: "course-1", type: "text", videoAssetId: null, durationSec: 0 },
-    ],
+  const base = {
+    courseId: "course-1",
+    courseStatus: "draft",
+    videoAssetId: null,
+    durationSec: 0,
+  } as const;
+  const lessons = new Map<string, LessonTarget & { durationSec: number; content?: unknown }>([
+    [ids.video, { ...base, id: ids.video, type: "video" }],
+    [ids.text, { ...base, id: ids.text, type: "text" }],
   ]);
   const assets = new Map<string, AssetRow>();
   const resources = new Map<string, StoredResource>();
@@ -49,8 +51,21 @@ function memoryRepo() {
       const asset = assets.get(assetId);
       return asset ? { ...asset } : null;
     },
+    async findAssets(assetIds) {
+      return assetIds.flatMap((id) => {
+        const asset = assets.get(id);
+        return asset ? [{ ...asset }] : [];
+      });
+    },
+    async getLessonContent(lessonId) {
+      return lessons.get(lessonId)?.content ?? null;
+    },
+    async setLessonContent(lessonId, content) {
+      const lesson = lessons.get(lessonId);
+      if (lesson) lessons.set(lessonId, { ...lesson, content });
+    },
     async insertAsset(asset) {
-      const id = `asset-${++next}`;
+      const id = randomUUID(); // Les documents de leçon n'acceptent que des UUID.
       assets.set(id, { ...asset, id, durationSec: null });
       return { id };
     },
@@ -324,5 +339,166 @@ describe("media service — lesson resources", () => {
     expect(await storage.stat(key)).toBeNull();
     expect(audit.at(-1)?.action).toBe("resource.removed");
     await expect(service.removeResource(admin, id)).rejects.toThrow(NotFoundError);
+  });
+});
+
+const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+
+async function uploadImage(
+  service: Awaited<ReturnType<typeof setup>>["service"],
+  storage: LocalStorage,
+  filename = "schema.png",
+  bytes: Uint8Array = png,
+) {
+  const ticket = await service.requestImageUpload(admin, ids.text, {
+    filename,
+    sizeBytes: bytes.length,
+  });
+  await send(storage, ticket, bytes);
+  return service.completeImageUpload(admin, ids.text, ticket.assetId);
+}
+
+describe("media service — lesson content", () => {
+  const doc = (content: unknown[]) => ({ type: "doc", content });
+
+  it("ADM-06 saves the toolbar's blocks and strips everything else", async () => {
+    const { service, lessons } = await setup();
+    await service.saveLessonContent(
+      admin,
+      ids.text,
+      doc([
+        {
+          type: "paragraph",
+          attrs: { style: "color:red" },
+          content: [
+            { type: "text", text: "L'", marks: [{ type: "bold" }] },
+            { type: "text", text: "état", marks: [{ type: "highlight", attrs: { color: "red" } }] },
+          ],
+        },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "useState" }] },
+        {
+          type: "codeBlock",
+          attrs: { language: "jsx" },
+          content: [{ type: "text", text: "useState(0);" }],
+        },
+        {
+          type: "callout",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "À retenir" }] }],
+        },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "un" }] }],
+            },
+          ],
+        },
+      ]),
+    );
+    const saved = lessons.get(ids.text)?.content;
+    expect(saved).toMatchObject({ type: "doc" });
+    expect(JSON.stringify(saved)).not.toContain("color");
+    expect(await service.getLessonContent(admin, ids.text)).toEqual(saved);
+  });
+
+  it("ADM-06 rejects links, raw HTML, unknown languages and other heading levels", async () => {
+    const { service } = await setup();
+    const bad = [
+      doc([
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "x",
+              marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+            },
+          ],
+        },
+      ]),
+      doc([{ type: "html", content: "<script>alert(1)</script>" }]),
+      doc([{ type: "codeBlock", attrs: { language: "php" } }]),
+      doc([{ type: "heading", attrs: { level: 1 } }]),
+      { type: "doc", content: "pas un tableau" },
+    ];
+    for (const content of bad) {
+      await expect(service.saveLessonContent(admin, ids.text, content)).rejects.toThrow(
+        ValidationError,
+      );
+    }
+  });
+
+  it("ADM-06 keeps a published text lesson from becoming empty", async () => {
+    const { service, lessons } = await setup();
+    const lesson = lessons.get(ids.text);
+    if (lesson) lessons.set(ids.text, { ...lesson, courseStatus: "published" });
+    await expect(
+      service.saveLessonContent(admin, ids.text, doc([{ type: "paragraph" }])),
+    ).rejects.toThrow("ne peut pas être vide");
+    await service.saveLessonContent(
+      admin,
+      ids.text,
+      doc([{ type: "paragraph", content: [{ type: "text", text: "Du texte" }] }]),
+    );
+  });
+
+  it("ADM-06 uploads an image, saves it with its alt text and signs its URL for the editor", async () => {
+    const { service, storage } = await setup();
+    const image = await uploadImage(service, storage);
+    expect(image.url).toMatch(/^\/api\/stockage\?/);
+
+    await expect(
+      service.saveLessonContent(
+        admin,
+        ids.text,
+        doc([{ type: "image", attrs: { assetId: image.assetId, alt: " " } }]),
+      ),
+    ).rejects.toThrow("texte alternatif");
+
+    await service.saveLessonContent(
+      admin,
+      ids.text,
+      doc([
+        {
+          type: "image",
+          attrs: {
+            assetId: image.assetId,
+            alt: "Schéma du cycle de rendu",
+            src: "https://ailleurs.example/x.png",
+          },
+        },
+      ]),
+    );
+    const content = await service.getLessonContent(admin, ids.text);
+    expect(content.content).toEqual([
+      {
+        type: "image",
+        attrs: {
+          assetId: image.assetId,
+          alt: "Schéma du cycle de rendu",
+          src: expect.stringMatching(/^\/api\/stockage\?/),
+        },
+      },
+    ]);
+  });
+
+  it("ADM-06 rejects a fake image and an image that was never uploaded", async () => {
+    const { service, storage } = await setup();
+    await expect(
+      service.requestImageUpload(admin, ids.text, { filename: "logo.svg", sizeBytes: 10 }),
+    ).rejects.toThrow("PNG, JPEG ou WebP");
+    await expect(
+      uploadImage(service, storage, "faux.png", new TextEncoder().encode("<svg/>")),
+    ).rejects.toThrow("pas une image");
+    await expect(
+      service.saveLessonContent(
+        admin,
+        ids.text,
+        doc([
+          { type: "image", attrs: { assetId: "00000000-0000-4000-8000-000000000099", alt: "x" } },
+        ]),
+      ),
+    ).rejects.toThrow("n'est plus disponible");
   });
 });

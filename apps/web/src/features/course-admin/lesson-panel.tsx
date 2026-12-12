@@ -25,13 +25,13 @@ type LessonPanelProps = {
   visibilities: readonly LessonVisibility[];
   action: Action;
   deleteAction: Action;
-  /** Vidéo de la leçon (ADM-05), sous les réglages comme dans la maquette. */
+  /** Vidéo (ADM-05) et « Résumé de la leçon » (ADM-06), sous les réglages comme dans la maquette. */
   children?: ReactNode;
 };
 
 /**
  * ADM-04 : leçon ouverte dans l'éditeur (maquette « Éditeur de cours ») : titre, type, visibilité
- * et XP, enregistrés automatiquement, puis la vidéo (ADM-05). Le texte arrive avec ADM-06.
+ * et XP, enregistrés automatiquement, puis la vidéo (ADM-05) et le résumé (ADM-06).
  */
 export function LessonPanel({
   lesson,

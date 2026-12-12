@@ -67,6 +67,14 @@ export {
   visibilityOf,
 } from "./catalog/schemas";
 export {
+  codeLanguages,
+  lessonContentSchema,
+  type CodeLanguage,
+  type EditorContent,
+  type LessonContent,
+} from "./catalog/content";
+export {
+  imageAccept,
   MAX_VIDEO_BYTES,
   resourceAccept,
   resourceFormats,
@@ -77,6 +85,7 @@ export {
   type LessonResource,
   type LessonVideo,
   type MediaStatus,
+  type UploadedImage,
   type UploadRequest,
   type UploadTicket,
 } from "./media/schemas";

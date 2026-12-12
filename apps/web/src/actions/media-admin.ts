@@ -4,7 +4,12 @@
 // valider avec Zod → vérifier la session et le rôle (requireAdmin) → appeler core/media.
 // Le fichier lui-même ne passe jamais par ces actions : le navigateur l'envoie directement au
 // stockage avec l'URL signée qu'elles renvoient.
-import { uploadRequestSchema, type MediaStatus, type UploadTicket } from "@learnity/core";
+import {
+  uploadRequestSchema,
+  type MediaStatus,
+  type UploadedImage,
+  type UploadTicket,
+} from "@learnity/core";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -135,4 +140,69 @@ export async function removeResourceAction(
   }
   revalidatePath(adminCoursePath(courseId));
   return { status: "success" };
+}
+
+/**
+ * ADM-06 : « Résumé de la leçon », enregistré automatiquement. Le document Tiptap arrive en texte
+ * JSON : ses attributs sont des objets sans prototype, que le transport des Server Actions ne
+ * transmet pas. Il est ensuite validé et nettoyé par core (seuls les blocs de la barre d'outils
+ * sont gardés).
+ */
+export async function saveLessonContentAction(
+  courseId: string,
+  lessonId: string,
+  json: string,
+): Promise<MediaActionResult> {
+  const user = await requireAdmin();
+  if (!ids(courseId, lessonId) || typeof json !== "string") {
+    return { ok: false, message: t.failed };
+  }
+  try {
+    await core.media.saveLessonContent(user, lessonId, parseJson(json));
+  } catch (error) {
+    return failure(error);
+  }
+  // La liste « Avant de publier » dépend du contenu des leçons texte.
+  revalidatePath(adminCoursePath(courseId));
+  return { ok: true };
+}
+
+/** ADM-06 : 1. image annoncée : URL signée pour l'envoyer au stockage. */
+export async function requestImageUploadAction(
+  courseId: string,
+  lessonId: string,
+  file: unknown,
+): Promise<MediaActionResult<{ ticket: UploadTicket }>> {
+  const user = await requireAdmin();
+  const parsed = uploadRequestSchema.safeParse(file);
+  if (!ids(courseId, lessonId)) return { ok: false, message: t.failed };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? t.failed };
+  try {
+    return { ok: true, ticket: await core.media.requestImageUpload(user, lessonId, parsed.data) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** ADM-06 : 3. image envoyée et vérifiée ; renvoie l'URL à afficher dans l'éditeur. */
+export async function completeImageUploadAction(
+  courseId: string,
+  lessonId: string,
+  assetId: string,
+): Promise<MediaActionResult<{ image: UploadedImage }>> {
+  const user = await requireAdmin();
+  if (!ids(courseId, lessonId, assetId)) return { ok: false, message: t.failed };
+  try {
+    return { ok: true, image: await core.media.completeImageUpload(user, lessonId, assetId) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+function parseJson(json: string): unknown {
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null; // Refusé ensuite par le schéma, avec un message clair.
+  }
 }

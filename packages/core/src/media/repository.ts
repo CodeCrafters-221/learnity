@@ -1,6 +1,18 @@
-import { and, asc, courses, eq, isNull, lessons, mediaAssets, resources, sql } from "@learnity/db";
+import {
+  and,
+  asc,
+  courses,
+  eq,
+  inArray,
+  isNull,
+  lessons,
+  mediaAssets,
+  resources,
+  sql,
+} from "@learnity/db";
 
 import type { Database } from "../shared/database.repository";
+import type { LessonContent } from "../catalog/content";
 import type { FileResourceKind, LessonResource, LessonVideo, MediaStatus } from "./schemas";
 
 export type MediaKind = "video" | "image" | "file";
@@ -24,6 +36,7 @@ export type NewAsset = Omit<AssetRow, "id" | "durationSec">;
 export type LessonTarget = {
   id: string;
   courseId: string;
+  courseStatus: "draft" | "published";
   type: "video" | "text";
   videoAssetId: string | null;
 };
@@ -38,6 +51,10 @@ export type ResourceRow = {
 export type MediaRepository = {
   findLessonTarget(lessonId: string): Promise<LessonTarget | null>;
   findAsset(assetId: string): Promise<AssetRow | null>;
+  findAssets(assetIds: string[]): Promise<AssetRow[]>;
+  /** Document Tiptap enregistré (ADM-06), tel quel. */
+  getLessonContent(lessonId: string): Promise<unknown>;
+  setLessonContent(lessonId: string, content: LessonContent): Promise<void>;
   insertAsset(asset: NewAsset): Promise<{ id: string }>;
   updateAsset(
     assetId: string,
@@ -81,6 +98,7 @@ export function createMediaRepository(db: Database): MediaRepository {
         .select({
           id: lessons.id,
           courseId: lessons.courseId,
+          courseStatus: courses.status,
           type: lessons.type,
           videoAssetId: lessons.videoAssetId,
         })
@@ -98,6 +116,26 @@ export function createMediaRepository(db: Database): MediaRepository {
         .from(mediaAssets)
         .where(eq(mediaAssets.id, assetId));
       return row ?? null;
+    },
+
+    async findAssets(assetIds) {
+      if (assetIds.length === 0) return [];
+      return db.select(assetColumns).from(mediaAssets).where(inArray(mediaAssets.id, assetIds));
+    },
+
+    async getLessonContent(lessonId) {
+      const [row] = await db
+        .select({ content: lessons.content })
+        .from(lessons)
+        .where(eq(lessons.id, lessonId));
+      return row?.content ?? null;
+    },
+
+    async setLessonContent(lessonId, content) {
+      await db
+        .update(lessons)
+        .set({ content, updatedAt: new Date() })
+        .where(eq(lessons.id, lessonId));
     },
 
     async insertAsset(asset) {
