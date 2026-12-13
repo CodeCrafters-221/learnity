@@ -27,7 +27,7 @@ export type CourseOutline = {
   chapters: { title: string; lessons: OutlineLesson[] }[];
 };
 
-export type LessonPageFrame = Omit<LessonPage, "content" | "imageUrls"> & {
+export type LessonPageFrame = Omit<LessonPage, "content" | "imageUrls" | "video"> & {
   /** Leçon ouverte, pour lire son contenu si l'accès est accordé. */
   lessonId: string;
 };

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { demo, signIn, useFreshIp } from "./fixtures";
 
-// LRN-02, LRN-03 : lecteur de leçon texte, lu sur le seed « React pour débutants » :
+// LRN-01 à LRN-04 : lecteur de leçon, lu sur le seed « React pour débutants » :
 // « Pourquoi React ? » (aperçu public), « Ton premier composant » (aperçu avec compte, résumé
 // complet), « useState » et « useEffect » (Premium).
 const course = "/apprendre/react-debutant";
@@ -114,5 +114,98 @@ test.describe("LRN-02 text lesson reader", () => {
     expect(
       (await page.request.get("/apprendre/flutter-premiere-app/installer-le-sdk")).status(),
     ).toBe(404);
+  });
+});
+
+/** Vraie vidéo WebM de quelques secondes, filmée dans le navigateur (canvas + MediaRecorder). */
+async function recordWebm(page: Page, seconds: number): Promise<Buffer> {
+  const base64 = await page.evaluate(async (duration) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const context = canvas.getContext("2d");
+    const recorder = new MediaRecorder(canvas.captureStream(25), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    let frame = 0;
+    const timer = setInterval(() => {
+      if (!context) return;
+      context.fillStyle = frame % 2 ? "#15130F" : "#FF5B1F";
+      context.fillRect(0, 0, 320, 180);
+      frame += 1;
+    }, 40);
+    recorder.start(250);
+    await new Promise((resolve) => setTimeout(resolve, duration * 1000));
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.stop();
+    clearInterval(timer);
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary);
+  }, seconds);
+  return Buffer.from(base64, "base64");
+}
+
+test.describe("LRN-01 video lesson player", () => {
+  test("LRN-01 never sends a video URL for a locked lesson", async ({ page }) => {
+    await signIn(page, demo.student.email);
+    const response = await page.goto(`${course}/use-effect`);
+    const html = (await response?.text()) ?? "";
+    expect(html).not.toContain("/api/stockage");
+    await expect(page.locator("video")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Cette leçon est réservée aux membres Premium" }),
+    ).toBeVisible();
+  });
+
+  test("LRN-04 plays a video and resumes a Premium learner where they paused", async ({
+    page,
+    browser,
+  }, testInfo) => {
+    // Remplace la vidéo d'une leçon du seed : un seul projet le fait, pour ne pas se croiser.
+    test.skip(testInfo.project.name !== "desktop", "vidéo partagée : un seul projet");
+    test.setTimeout(120_000);
+
+    // Admin : vraie vidéo envoyée sur « useEffect » (Premium), « encodée » par le faux hébergeur.
+    await signIn(page, demo.admin.email);
+    await page.goto("/admin/cours?statut=publies");
+    await page.getByRole("link", { name: "Modifier React pour débutants" }).click();
+    await page.getByRole("link", { name: /useEffect/ }).click();
+    const lesson = page.getByRole("region", { name: "useEffect" });
+    await lesson.locator('input[type="file"][accept*="video"]').setInputFiles({
+      name: "use-effect.webm",
+      mimeType: "video/webm",
+      buffer: await recordWebm(page, 6),
+    });
+    await expect(lesson.getByText("use-effect.webm", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    // WebM enregistré : pas de durée dans l'en-tête, d'où « Encodé » seul.
+    await expect(lesson.getByText("Encodé", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+    // Premium : lecture, pause vers 2 s, la position part au serveur.
+    const learner = await (await browser.newContext()).newPage();
+    await useFreshIp(learner);
+    await signIn(learner, demo.premium.email);
+    await learner.goto(`${course}/use-effect`);
+    const video = learner.locator("video");
+    await learner.getByRole("button", { name: "Lire la vidéo" }).click();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
+      .toBeGreaterThan(2);
+    const saved = learner.waitForResponse((r) => r.request().method() === "POST");
+    await learner.getByRole("button", { name: "Mettre en pause" }).click();
+    await saved;
+    const pausedAt = await video.evaluate((v: HTMLVideoElement) => v.currentTime);
+
+    // Rechargée, la leçon reprend à la seconde enregistrée.
+    await learner.reload();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(Math.floor(pausedAt));
+    await expect(learner.getByRole("button", { name: "Lire la vidéo" })).toBeVisible();
+    await expectAccessible(learner);
   });
 });
