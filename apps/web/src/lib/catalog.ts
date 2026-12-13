@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { CatalogPage, CatalogQueryInput } from "@learnity/core";
+import type { CatalogPage, CatalogQueryInput, CoursePage } from "@learnity/core";
 import { unstable_cache, updateTag } from "next/cache";
 
 import { core } from "@/lib/server";
@@ -15,6 +15,18 @@ export function getCatalogPage(input: CatalogQueryInput): Promise<CatalogPage | 
   return unstable_cache(
     () => core.catalog.getCatalog(input),
     ["catalogue", CACHE_VERSION, JSON.stringify(input)],
+    {
+      tags: [CATALOG_TAG],
+      revalidate: 3600,
+    },
+  )();
+}
+
+/** CAT-04 : fiche d'un cours publié, mise en cache avec le catalogue. */
+export function getCoursePage(slug: string): Promise<CoursePage | null> {
+  return unstable_cache(
+    () => core.catalog.getCoursePage(slug),
+    ["fiche-cours", CACHE_VERSION, slug],
     {
       tags: [CATALOG_TAG],
       revalidate: 3600,

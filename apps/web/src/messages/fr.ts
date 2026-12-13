@@ -60,6 +60,40 @@ export const fr = {
       title: "Formations",
       intro: "Le catalogue des cours de développement web et mobile.",
     },
+    // CAT-04 : fiche cours (maquette « Fiche cours »).
+    course: {
+      breadcrumbRoot: "Cours",
+      isNew: "Nouveau",
+      lessonsMeta: (format: string, n: number) =>
+        `${format} · ${n === 1 ? "1 leçon" : `${n} leçons`}`,
+      duration: (label: string) => `${label} de contenu`,
+      byTeam: "Par l'équipe Learnity",
+      prerequisites: "Prérequis",
+      objectives: "Ce que tu sauras faire",
+      program: "Programme",
+      programMeta: (chapters: number, lessons: number) =>
+        `${chapters === 1 ? "1 chapitre" : `${chapters} chapitres`} · ${lessons === 1 ? "1 leçon" : `${lessons} leçons`}`,
+      chapterMeta: (n: number) => (n === 1 ? "1 leçon" : `${n} leçons`),
+      badges: { public_preview: "Aperçu public", free_preview: "Aperçu", premium: "Premium" },
+      textLesson: "Texte",
+      reviews: "Avis des apprenants",
+      noReviews: "Pas encore d'avis",
+      noReviewsHint:
+        "Note moyenne et commentaires, affichés une fois que des apprenants ont suivi au moins 30 % du cours.",
+      access: "Accéder au cours",
+      includedInPremium: "INCLUS DANS PREMIUM",
+      goPremium: "Passer Premium",
+      startFree: (n: number) =>
+        n === 1 ? "Commencer la leçon gratuite" : `Commencer les ${n} leçons gratuites`,
+      or: "ou",
+      buyLifetime: (price: string) => `Acheter ce cours à vie · ${price}`,
+      includes: {
+        lessons: (n: number) => (n === 1 ? "1 leçon" : `${n} leçons`) + " et leurs quiz corrigés",
+        resources: "PDF et code source du projet",
+        practice: "Exercices corrigés, XP et classement",
+      },
+      payments: "Paiement par Wave, Orange Money ou Visa.",
+    },
     // CAT-02, CAT-03 : catalogue public (maquette « Catalogue des cours »).
     catalog: {
       title: "Toutes les formations",

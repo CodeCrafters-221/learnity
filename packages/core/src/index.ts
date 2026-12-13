@@ -66,6 +66,7 @@ export {
   type TagInput,
   visibilityOf,
 } from "./catalog/schemas";
+export type { CoursePage, CoursePageLesson, LessonBadge } from "./catalog/course-page";
 export {
   catalogFormats,
   catalogQuerySchema,
