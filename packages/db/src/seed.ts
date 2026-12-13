@@ -1,8 +1,9 @@
-// `pnpm db:seed` : référentiel de démonstration (UNCHK › IDA › S1–S6 › une UE [démo]), deux
-// comptes de démo (admin, étudiant L3 · S5) et un catalogue de démo (catégories, tags, 3 cours).
+// `pnpm db:seed` : référentiel de démonstration (UNCHK › IDA › S1–S6 › une UE [démo]), comptes de
+// démo (admin, étudiant L3 · S5 gratuit, Premium, acheteur à vie) et un catalogue de démo
+// (catégories, tags, 3 cours).
 // Idempotent : on peut le relancer, il met à jour au lieu de dupliquer.
 import { hashPassword } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { createDb } from "./client.ts";
 import { readDbScriptEnv } from "./env.ts";
@@ -14,6 +15,7 @@ import {
   chapters,
   courses,
   courseTags,
+  entitlements,
   lessons,
   mediaAssets,
   programs,
@@ -25,6 +27,7 @@ import {
 import {
   ACADEMIC_YEAR,
   DEFAULT_DEMO_PASSWORD,
+  SEED_ENTITLEMENT_REF,
   seedDemoAccounts,
   seedCategories,
   seedCourses,
@@ -93,6 +96,7 @@ try {
       });
 
     let adminId: string | undefined;
+    const userIds = new Map<string, string>();
     for (const demo of seedDemoAccounts) {
       const [user] = await tx
         .insert(users)
@@ -111,6 +115,7 @@ try {
         .returning({ id: users.id });
       if (!user) throw new Error(`Compte ${demo.email} non créé`);
       if (demo.role === "admin") adminId = user.id;
+      userIds.set(demo.email, user.id);
 
       // Compte « credential » de Better Auth : mot de passe remis à la valeur de démo à chaque seed.
       const [credential] = await tx
@@ -181,6 +186,7 @@ try {
       tagIds.set(tag.slug, row.id);
     }
 
+    const courseIds = new Map<string, string>();
     for (const { chapters: seedChapters, categorySlug, tagSlugs, ...course } of seedCourses) {
       const values = {
         ...course,
@@ -196,6 +202,7 @@ try {
         .onConflictDoUpdate({ target: courses.slug, set: values })
         .returning({ id: courses.id });
       if (!row) throw new Error(`Cours ${course.slug} non créé`);
+      courseIds.set(course.slug, row.id);
 
       await tx.delete(courseTags).where(eq(courseTags.courseId, row.id));
       for (const slug of tagSlugs) {
@@ -250,6 +257,34 @@ try {
           });
         }
       }
+    }
+
+    // Droits de démo (BR-02), en attendant le paiement : ceux du seed sont remplacés à chaque fois.
+    await tx
+      .delete(entitlements)
+      .where(
+        and(
+          inArray(entitlements.userId, [...userIds.values()]),
+          eq(entitlements.sourceRef, SEED_ENTITLEMENT_REF),
+        ),
+      );
+    for (const demo of seedDemoAccounts) {
+      if (!demo.entitlement) continue;
+      const userId = userIds.get(demo.email);
+      const { scope, courseSlug } = demo.entitlement;
+      const courseId = courseSlug ? courseIds.get(courseSlug) : null;
+      if (!userId || courseId === undefined) throw new Error(`Droit de ${demo.email} non créé`);
+      const startsAt = new Date();
+      await tx.insert(entitlements).values({
+        userId,
+        scope,
+        courseId,
+        source: scope === "course" ? "purchase" : "subscription",
+        sourceRef: SEED_ENTITLEMENT_REF,
+        startsAt,
+        // Achat à vie : sans fin ; abonnement de démo : un an.
+        endsAt: scope === "course" ? null : new Date(startsAt.getTime() + 365 * 86_400_000),
+      });
     }
   });
   console.info(

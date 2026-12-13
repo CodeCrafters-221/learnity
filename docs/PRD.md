@@ -66,6 +66,7 @@ Les deux univers partagent le même moteur de cours (`Course.kind = training | r
 - **BR-01** L'accès est calculé **uniquement côté serveur** par `getAccess()` (voir `PLAN_V1.md`). Aucun composant ne décide seul.
 - **BR-02** Un droit actif = un `Entitlement` non expiré : abonnement (`all_courses` pour les formations, `reinforcement` pour le renforcement ; l'offre Premium + Renforcement accorde les deux), achat (`course`) ou geste admin. Le renforcement n'a pas d'aperçu gratuit.
 - **BR-03** Les vidéos et PDF ne sont servis que par URL signée de courte durée, générée après `getAccess`.
+- **BR-13** La progression (position vidéo, leçon terminée, reprise, Mes cours, série) n'est enregistrée qu'avec un droit payant sur le cours ; un compte gratuit lit ses aperçus sans suivi (décision du 13/12/2026).
 
 ### 4.2 Offres et prix
 
@@ -148,7 +149,7 @@ Priorités : **P0** indispensable au lancement · **P1** dans la V1 si le planni
 | ID | Exigence | Priorité | Écran |
 | --- | --- | --- | --- |
 | LRN-01 | Lecteur de leçon vidéo (HLS adaptatif, qualité basse par défaut sur réseau lent) | P0 | Lecon |
-| LRN-02 | Lecteur de leçon texte façon OpenClassrooms : titres, blocs de code colorés avec bouton « Copier », encadrés Astuce / Attention, captures, surligneur | P0 | Lecon |
+| LRN-02 | Lecteur de leçon texte façon OpenClassrooms : titres, blocs de code colorés avec bouton « Copier », encadré « À retenir » (décision du 12/12/2026), captures, surligneur | P0 | Lecon |
 | LRN-03 | Programme du cours en barre latérale avec états terminé / en cours / verrouillé | P0 | Lecon |
 | LRN-04 | Reprise de la vidéo à la dernière position ; reprise du cours à la dernière leçon | P0 | TableauDeBord |
 | LRN-05 | « Marquer comme terminée » + passage à la leçon suivante | P0 | Lecon |
@@ -179,6 +180,7 @@ Priorités : **P0** indispensable au lancement · **P1** dans la V1 si le planni
 | --- | --- | --- | --- |
 | STU-01 | Tableau de bord : reprendre, statistiques, bandeau abonnement (actif / J‑3 / grâce / gratuit) | P0 | TableauDeBord |
 | STU-02 | Mes cours : en cours, terminés, achetés, favoris | P0 | MesCours |
+| STU-09 | Série : jours consécutifs (heure de Dakar) avec au moins une leçon terminée, affichée au tableau de bord (ajoutée le 13/12/2026) | P1 | TableauDeBord |
 | STU-03 | XP par événement (BR-07) et total affiché | P1 | TableauDeBord |
 | STU-04 | Classement par cours, semaine / global (BR-09) | P1 | Classement |
 | STU-05 | Page abonnement : statut, dates, renouvellement, achats à vie, historique et reçus PDF | P0 | Abonnement |
@@ -290,7 +292,7 @@ Formateurs externes et partage de revenus (V2/V3, non décidé), application mob
 | --- | --- | --- | --- |
 | 0 | S1–2 | Fondations : monorepo, CI, design system, schéma, auth | AUTH-01..04, NFR-09 |
 | 1 | S3–4 | Catalogue + admin cours | CAT-*, ADM-01..06, ADM-08 |
-| 2 | S5–6 | Apprentissage | LRN-*, STU-01..02 |
+| 2 | S5–6 | Apprentissage | LRN-01..06, STU-01..02, STU-09 |
 | 3 | S7–8 | Quiz + XP | QZ-*, STU-03..04, ADM-07 |
 | 4 | S9–10 | Renforcement UNCHK | REN-* |
 | 5 | S11–12 | Paiement (simulé puis réel) + abonnements | PAY-*, NTF-01..03, STU-05, ADM-09..10 |

@@ -85,6 +85,9 @@ export {
   type EditorContent,
   type LessonContent,
 } from "./catalog/content";
+export { hasPaidAccess } from "./learning/policies";
+export type { Access, AccessDenial, EntitlementScope, EntitlementSource } from "./learning/schemas";
+
 export {
   imageAccept,
   MAX_VIDEO_BYTES,
