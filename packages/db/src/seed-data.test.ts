@@ -42,9 +42,32 @@ describe("REN-01 academic seed data", () => {
 
 describe("AUTH-01 demo accounts", () => {
   it("seeds one admin and one UNCHK student in L3 · S5, on the reserved .test domain", () => {
-    expect(seedDemoAccounts.map((a) => a.role).sort()).toEqual(["admin", "student"]);
-    expect(seedDemoAccounts.find((a) => a.role === "student")?.studentSemester).toBe(5);
+    expect(seedDemoAccounts.filter((a) => a.role === "admin")).toHaveLength(1);
+    expect(seedDemoAccounts.filter((a) => a.studentSemester).map((a) => a.studentSemester)).toEqual(
+      [5],
+    );
     expect(seedDemoAccounts.every((a) => a.email.endsWith(".test"))).toBe(true);
+  });
+});
+
+describe("BR-02 demo entitlements", () => {
+  it("seeds a free learner, a Premium learner and a lifetime buyer", () => {
+    const students = seedDemoAccounts.filter((a) => a.role === "student");
+    expect(students.map((a) => a.entitlement?.scope ?? "free").sort()).toEqual([
+      "all_courses",
+      "course",
+      "free",
+    ]);
+  });
+
+  it("buys a published course that has a lifetime price", () => {
+    for (const account of seedDemoAccounts) {
+      const slug = account.entitlement?.courseSlug;
+      if (!slug) continue;
+      const course = seedCourses.find((c) => c.slug === slug);
+      expect(course).toMatchObject({ status: "published" });
+      expect(course?.lifetimePrice).toBeGreaterThan(0);
+    }
   });
 });
 

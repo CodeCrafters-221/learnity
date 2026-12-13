@@ -46,16 +46,39 @@ export const seedDemoAccounts = [
     role: "admin",
     goal: null,
     studentSemester: null,
+    entitlement: null,
   },
   {
     email: "etudiant@learnity.test",
     name: "Étudiant Démo",
     role: "student",
     goal: "studies",
-    // Profil académique : UNCHK › IDA › L3 › S5.
+    // Profil académique : UNCHK › IDA › L3 › S5. Plan gratuit : aperçus seulement.
     studentSemester: 5,
+    entitlement: null,
+  },
+  {
+    // Droit `all_courses` d'un an, en attendant le paiement (sprint 5).
+    email: "premium@learnity.test",
+    name: "Premium Démo",
+    role: "student",
+    goal: "career_change",
+    studentSemester: null,
+    entitlement: { scope: "all_courses", courseSlug: null },
+  },
+  {
+    // Achat à vie d'un seul cours.
+    email: "acheteur@learnity.test",
+    name: "Acheteur Démo",
+    role: "student",
+    goal: "freelance",
+    studentSemester: null,
+    entitlement: { scope: "course", courseSlug: "react-debutant" },
   },
 ] as const;
+
+/** Marque des droits créés par le seed (`entitlements.sourceRef`) : remplacés à chaque seed. */
+export const SEED_ENTITLEMENT_REF = "seed";
 
 // Catalogue de démonstration (CAT-01, CAT-04) : de quoi remplir le catalogue, la fiche cours et
 // l'admin pendant le développement. Les vrais cours sont saisis par l'équipe dans l'admin.

@@ -7,6 +7,8 @@ import { createAcademicRepository } from "./academic/repository";
 import { createAcademicService } from "./academic/service";
 import { createCatalogRepository } from "./catalog/repository";
 import { createCatalogService } from "./catalog/service";
+import { createLearningRepository } from "./learning/repository";
+import { createLearningService } from "./learning/service";
 import { createLocalStorage, type LocalStorage } from "./media/local-storage";
 import { createR2Storage, type R2StorageConfig } from "./media/r2-storage";
 import { createMediaRepository } from "./media/repository";
@@ -56,6 +58,7 @@ export function createCore(config: CoreConfig) {
     repo: createCatalogRepository(db),
     audit: createAuditLog(db),
   });
+  const learning = createLearningService({ repo: createLearningRepository(db) });
   const { storage, localStorage } = createStorage(config.storage, config.secret);
   const media = createMediaService({
     repo: createMediaRepository(db),
@@ -64,7 +67,7 @@ export function createCore(config: CoreConfig) {
     video: createFakeVideoProvider(storage),
   });
   // `localStorage` : null avec R2 ; sinon la route /api/stockage lui passe les envois et lectures.
-  return { auth, accounts, academic, catalog, media, localStorage };
+  return { auth, accounts, academic, catalog, learning, media, localStorage };
 }
 
 export type Core = ReturnType<typeof createCore>;
