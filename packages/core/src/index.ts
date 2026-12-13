@@ -89,12 +89,14 @@ export {
   type LessonContent,
 } from "./catalog/content";
 export { hasPaidAccess } from "./learning/policies";
+export { lessonRefSchema, videoPositionSchema } from "./learning/schemas";
 export type {
   Access,
   AccessDenial,
   EntitlementScope,
   EntitlementSource,
   LessonPage,
+  LessonVideoPlayer,
   ProgramLesson,
   ProgramLessonState,
 } from "./learning/schemas";

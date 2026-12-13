@@ -25,6 +25,16 @@
 | Liens de la fiche | Toutes les leçons du programme mènent au lecteur (la fiche reste statique) ; « Commencer les leçons gratuites » ouvre la leçon d'aperçu public.                                       |
 | Boutons           | Comme la maquette : « Leçon suivante » en encre ; « Passer Premium » orange dans les blocs encre du lecteur. `AGENTS.md` mis à jour.                                                  |
 
+### Décisions du bloc 3 (13/12/2026)
+
+| Sujet             | Décision                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| URL de lecture    | `VideoProvider.getPlaybackUrl()` signe pour 10 min (critère LRN-01) ; si la lecture échoue (URL expirée), le lecteur en redemande une, qui repasse par `getAccess`, et reprend à la même seconde.       |
+| Position (LRN-04) | Envoyée toutes les 15 s de lecture, à la pause, à la fin et quand l'onglet passe en arrière-plan ; droit payant seulement (BR-13). Met aussi à jour la dernière leçon ouverte du cours (`enrollments`). |
+| Reprise           | À la dernière position, sauf dans les 10 dernières secondes : la vidéo repart du début.                                                                                                                 |
+| Lecteur           | Comme la maquette : bouton orange au centre, temps, barre de progression et durée. Badge de qualité « 360p » masqué jusqu'au HLS (Bunny Stream ou Mux) : le faux hébergeur n'a qu'une qualité.          |
+| Vidéos du seed    | Les vidéos de démo n'ont pas de fichier : le lecteur affiche « La vidéo ne se charge pas ». Pour essayer le lecteur en preview, envoyer une vraie vidéo depuis l'admin.                                 |
+
 ## Hors périmètre
 
 Quiz, exercices et XP (sprint 3), renforcement et « Mon semestre » (sprint 4), paiement, abonnements et bandeau d'abonnement (sprint 5), questions, avis et favoris (sprint 6). Les liens de la barre latérale « Mes quiz », « Classement » et « Abonnement » restent masqués tant que leurs pages n'existent pas.

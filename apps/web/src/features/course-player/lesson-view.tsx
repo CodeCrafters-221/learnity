@@ -9,6 +9,7 @@ import { fr } from "@/messages/fr";
 import { LockedPanel, UnlockCard } from "./access-panels";
 import { LessonContent } from "./lesson-content";
 import { LessonProgram } from "./lesson-program";
+import { VideoPlayer } from "./video-player";
 
 const t = fr.player;
 
@@ -25,8 +26,8 @@ function initialsOf(name: string): string {
 
 /**
  * LRN-01 à LRN-03 : page leçon des maquettes « Leçon » (programme latéral à partir de 768 px) et
- * « Leçon mobile » (onglet Programme et barre du bas). Blocs des sprints suivants masqués : XP,
- * quiz du chapitre, onglets Ressources et Questions.
+ * « Leçon mobile » (onglet Programme et barre du bas), avec le lecteur vidéo en tête. Blocs des
+ * sprints suivants masqués : XP, quiz du chapitre, onglets Ressources et Questions.
  */
 export function LessonView({ page, user }: { page: LessonPage; user: SessionUser | null }) {
   const here = lessonPath(page.course.slug, page.lesson.slug);
@@ -95,6 +96,20 @@ export function LessonView({ page, user }: { page: LessonPage; user: SessionUser
           id="contenu"
           className="flex max-w-[980px] min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-28 md:gap-6 md:px-8 md:pt-7 md:pb-14"
         >
+          {page.video ? (
+            <VideoPlayer
+              key={page.lesson.slug}
+              courseSlug={page.course.slug}
+              lessonSlug={page.lesson.slug}
+              title={page.lesson.title}
+              video={page.video}
+              track={page.paid}
+            />
+          ) : page.lesson.type === "video" && page.access.granted ? (
+            <p className="-mx-4 -mt-5 mb-0 flex aspect-video items-center justify-center bg-ink p-6 text-center text-[15px] text-on-ink md:mx-0 md:mt-0 md:rounded-[20px]">
+              {t.video.unavailable}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1.5">
               <p className="m-0 font-mono text-[11px] leading-none font-semibold tracking-[1.5px] text-declic-text md:text-[12px]">

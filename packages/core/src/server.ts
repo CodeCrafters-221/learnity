@@ -60,16 +60,13 @@ export function createCore(config: CoreConfig) {
   });
   const { storage, localStorage } = createStorage(config.storage, config.secret);
   const mediaRepo = createMediaRepository(db);
+  const video = createFakeVideoProvider(storage);
   const learning = createLearningService({
     repo: createLearningRepository(db),
     signImages: createImageSigner(mediaRepo, storage),
+    video,
   });
-  const media = createMediaService({
-    repo: mediaRepo,
-    audit: createAuditLog(db),
-    storage,
-    video: createFakeVideoProvider(storage),
-  });
+  const media = createMediaService({ repo: mediaRepo, audit: createAuditLog(db), storage, video });
   // `localStorage` : null avec R2 ; sinon la route /api/stockage lui passe les envois et lectures.
   return { auth, accounts, academic, catalog, learning, media, localStorage };
 }

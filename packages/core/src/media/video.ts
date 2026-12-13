@@ -27,7 +27,15 @@ export type VideoProvider = {
   getState(providerRef: string): Promise<VideoState>;
   /** Sans erreur si la vidéo n'existe plus. */
   delete(providerRef: string): Promise<void>;
+  /**
+   * LRN-01 : URL de lecture signée, de courte durée, demandée seulement après `getAccess`. Le
+   * lecteur en redemande une quand elle expire en cours de lecture.
+   */
+  getPlaybackUrl(input: { providerRef: string; filename: string }): Promise<string>;
 };
+
+/** Durée de validité d'une URL de lecture (PRD, critère LRN-01 : quelques minutes). */
+export const PLAYBACK_URL_TTL_SEC = 10 * 60;
 
 /** Formats dont le faux hébergeur sait lire la durée. */
 const ISO_MEDIA = new Set(["video/mp4", "video/quicktime"]);
@@ -77,5 +85,14 @@ export function createFakeVideoProvider(storage: StorageProvider): VideoProvider
     async delete(providerRef) {
       await storage.delete(providerRef);
     },
+
+    // Le faux hébergeur sert le fichier tel quel (MP4, lu par plages) ; le HLS adaptatif viendra
+    // avec Bunny Stream ou Mux.
+    getPlaybackUrl: ({ providerRef, filename }) =>
+      storage.createDownloadUrl({
+        key: providerRef,
+        filename,
+        expiresInSec: PLAYBACK_URL_TTL_SEC,
+      }),
   };
 }

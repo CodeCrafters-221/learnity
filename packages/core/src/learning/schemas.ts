@@ -1,4 +1,6 @@
 // Apprentissage : droits d'accès et résultat de `getAccess` (BR-01, BR-02, BR-13).
+import { z } from "zod";
+
 import type { LessonContent } from "../catalog/content";
 
 export const entitlementScopes = ["all_courses", "course", "reinforcement"] as const;
@@ -48,6 +50,15 @@ export type ProgramLesson = {
   lockedBy: AccessDenial | null;
 };
 
+/** LRN-01, LRN-04 : vidéo prête et lisible par l'apprenant. */
+export type LessonVideoPlayer = {
+  /** URL signée de courte durée, générée après `getAccess`. */
+  url: string;
+  durationSec: number | null;
+  /** Reprise à la dernière position (droit payant seulement, sinon 0). */
+  resumeAtSec: number;
+};
+
 /** LRN-01 à LRN-03 : tout ce que la page `/apprendre/[cours]/[lecon]` affiche. */
 export type LessonPage = {
   course: {
@@ -76,5 +87,25 @@ export type LessonPage = {
   content: LessonContent | null;
   /** URL signées des images du résumé, par identifiant d'asset (BR-03). */
   imageUrls: Record<string, string>;
+  /**
+   * Leçon vidéo accessible : le lecteur, ou `null` si la vidéo n'est pas encore prête. Toujours
+   * `null` sans accès (LRN-01 : jamais d'URL vidéo sans droit).
+   */
+  video: LessonVideoPlayer | null;
   next: { slug: string; title: string } | null;
 };
+
+/** LRN-04 : position de lecture envoyée par le lecteur (en secondes entières). */
+export const videoPositionSchema = z.object({
+  courseSlug: z.string().min(1).max(200),
+  lessonSlug: z.string().min(1).max(200),
+  positionSec: z
+    .number()
+    .min(0)
+    .max(24 * 60 * 60)
+    .transform(Math.floor),
+});
+export type VideoPositionInput = z.input<typeof videoPositionSchema>;
+
+/** Leçon ouverte par ses slugs (lecteur) : de quoi vérifier l'accès. */
+export const lessonRefSchema = videoPositionSchema.pick({ courseSlug: true, lessonSlug: true });

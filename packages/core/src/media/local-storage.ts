@@ -19,8 +19,9 @@ export type LocalStorageConfig = {
 
 /** Réponse de la route : code HTTP et, pour un GET, le contenu à renvoyer. */
 export type LocalStorageResult =
-  | { status: 200 | 204; body?: ReadableStream<Uint8Array>; headers?: Record<string, string> }
-  | { status: 400 | 403 | 404 | 413 };
+  | { status: 200 | 204 | 206; body?: ReadableStream<Uint8Array>; headers?: Record<string, string> }
+  | { status: 400 | 403 | 404 | 413 }
+  | { status: 416; headers: Record<string, string> };
 
 /** Corps d'une requête entrante, réduit à ce que la route lit (flux web standard). */
 export type IncomingBody = {
@@ -33,19 +34,24 @@ export type LocalStorage = StorageProvider & {
     contentType: string | null,
     body: IncomingBody | null,
   ): Promise<LocalStorageResult>;
-  open(query: URLSearchParams): Promise<LocalStorageResult>;
+  /** `range` : en-tête `Range` de la requête (lecture vidéo par plages, LRN-01). */
+  open(query: URLSearchParams, range?: string | null): Promise<LocalStorageResult>;
 };
 
 const CHUNK_BYTES = 64 * 1024;
 
-/** Flux de lecture d'un fichier, par morceaux de 64 Ko. */
-function streamFile(path: string): ReadableStream<Uint8Array> {
+/** Flux de lecture des octets [start, end] d'un fichier, par morceaux de 64 Ko. */
+function streamFile(path: string, start: number, end: number): ReadableStream<Uint8Array> {
   let file: Awaited<ReturnType<typeof open>> | undefined;
+  let position = start;
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       file ??= await open(path, "r");
-      const buffer = new Uint8Array(CHUNK_BYTES);
-      const { bytesRead } = await file.read(buffer, 0, CHUNK_BYTES, null);
+      const length = Math.min(CHUNK_BYTES, end + 1 - position);
+      const buffer = new Uint8Array(Math.max(length, 0));
+      const { bytesRead } =
+        length > 0 ? await file.read(buffer, 0, length, position) : { bytesRead: 0 };
+      position += bytesRead;
       if (bytesRead === 0) {
         await file.close();
         controller.close();
@@ -60,6 +66,44 @@ function streamFile(path: string): ReadableStream<Uint8Array> {
 }
 
 const KEY_PATTERN = /^[a-z0-9-]+(\/[a-zA-Z0-9._-]+)+$/;
+
+/** Type servi, d'après l'extension du nom signé (R2 garde celui de l'envoi). */
+const CONTENT_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  pdf: "application/pdf",
+  zip: "application/zip",
+};
+
+function contentTypeOf(filename: string): string | undefined {
+  return CONTENT_TYPES[filename.split(".").pop()?.toLowerCase() ?? ""];
+}
+
+/**
+ * Plage demandée (`bytes=start-end`, `bytes=start-` ou `bytes=-suffixe`), bornée au fichier ;
+ * `null` sans en-tête, `"invalid"` si elle ne tient pas dans le fichier.
+ */
+export function parseRange(
+  header: string | null | undefined,
+  size: number,
+): { start: number; end: number } | null | "invalid" {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || (!match[1] && !match[2])) return "invalid";
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (suffix === 0 || size === 0) return "invalid";
+    return { start: Math.max(size - suffix, 0), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start >= size || end < start ? "invalid" : { start, end };
+}
 
 export function createLocalStorage({
   dir,
@@ -194,7 +238,7 @@ export function createLocalStorage({
       return { status: 204 };
     },
 
-    async open(query) {
+    async open(query, rangeHeader) {
       const objectKey = query.get("key") ?? "";
       const exp = query.get("exp");
       const name = query.get("name") ?? "";
@@ -208,13 +252,22 @@ export function createLocalStorage({
       } catch {
         return { status: 404 };
       }
+      const range = parseRange(rangeHeader, sizeBytes);
+      if (range === "invalid") {
+        return { status: 416, headers: { "Content-Range": `bytes */${sizeBytes}` } };
+      }
+      const { start, end } = range ?? { start: 0, end: sizeBytes - 1 };
+      const contentType = contentTypeOf(name);
       return {
-        status: 200,
-        body: streamFile(path),
+        status: range ? 206 : 200,
+        body: streamFile(path, start, end),
         headers: {
-          "Content-Length": String(sizeBytes),
+          "Content-Length": String(Math.max(end + 1 - start, 0)),
           "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
           "Cache-Control": "private, no-store",
+          "Accept-Ranges": "bytes",
+          ...(range ? { "Content-Range": `bytes ${start}-${end}/${sizeBytes}` } : {}),
+          ...(contentType ? { "Content-Type": contentType } : {}),
         },
       };
     },

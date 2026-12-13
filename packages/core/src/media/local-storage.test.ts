@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { parseRange } from "./local-storage";
 import { bodyOf, queryOf, tempLocalStorage } from "./test-helpers";
 
 const pdf = new TextEncoder().encode("%PDF-1.4 fiche");
@@ -85,5 +86,47 @@ describe("local storage", () => {
       (await storage.receive(queryOf(upload.url), "application/pdf", bodyOf(pdf))).status,
     ).toBe(400);
     expect(await storage.stat("../evil.pdf")).toBeNull();
+  });
+
+  it("LRN-01 serves byte ranges of a video, as the browser player asks", async () => {
+    const storage = await tempLocalStorage();
+    const video = new TextEncoder().encode("0123456789");
+    const upload = await storage.createUploadUrl({
+      key: "videos/cours",
+      contentType: "video/mp4",
+      sizeBytes: video.length,
+      expiresInSec: 60,
+    });
+    await storage.receive(queryOf(upload.url), "video/mp4", bodyOf(video));
+    const url = await storage.createDownloadUrl({
+      key: "videos/cours",
+      filename: "intro.mp4",
+      expiresInSec: 60,
+    });
+
+    const part = await storage.open(queryOf(url), "bytes=2-5");
+    expect(part.status).toBe(206);
+    expect(part.status === 206 && part.headers).toMatchObject({
+      "Content-Range": "bytes 2-5/10",
+      "Content-Length": "4",
+      "Content-Type": "video/mp4",
+      "Accept-Ranges": "bytes",
+    });
+    expect(part.status === 206 && (await readAll(part.body))).toBe("2345");
+
+    const whole = await storage.open(queryOf(url));
+    expect(whole.status === 200 && whole.headers?.["Accept-Ranges"]).toBe("bytes");
+
+    const outside = await storage.open(queryOf(url), "bytes=20-");
+    expect(outside).toEqual({ status: 416, headers: { "Content-Range": "bytes */10" } });
+  });
+
+  it("LRN-01 reads open, suffix and clamped ranges", () => {
+    expect(parseRange(null, 10)).toBeNull();
+    expect(parseRange("bytes=4-", 10)).toEqual({ start: 4, end: 9 });
+    expect(parseRange("bytes=-3", 10)).toEqual({ start: 7, end: 9 });
+    expect(parseRange("bytes=0-99", 10)).toEqual({ start: 0, end: 9 });
+    expect(parseRange("bytes=5-2", 10)).toBe("invalid");
+    expect(parseRange("items=0-1", 10)).toBe("invalid");
   });
 });

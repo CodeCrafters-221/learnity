@@ -1,5 +1,14 @@
 // Textes de l'interface en français (tutoiement). Un fichier par langue ; jamais de texte en dur dans les composants.
 // Langages des blocs de code, partagés par l'éditeur et le lecteur de leçon.
+/** Durée lue par un lecteur d'écran : 252 s → « 4 min 12 s ». */
+function spoken(seconds: number): string {
+  const s = Math.max(Math.round(seconds), 0);
+  const hours = Math.floor(s / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  const parts = [hours ? `${hours} h` : "", minutes ? `${minutes} min` : "", `${s % 60} s`];
+  return parts.filter(Boolean).join(" ");
+}
+
 const codeLanguages = {
   jsx: "JSX",
   javascript: "JavaScript",
@@ -69,6 +78,16 @@ export const fr = {
     tabsLabel: "Contenu de la leçon",
     tabs: { summary: "Résumé", program: "Programme" },
     emptySummary: "Le résumé de cette leçon arrive bientôt.",
+    video: {
+      play: "Lire la vidéo",
+      pause: "Mettre en pause",
+      seek: "Position dans la vidéo",
+      // Valeur lue du curseur : « 4 min 12 s sur 15 min 5 s ».
+      position: (current: number, total: number) => `${spoken(current)} sur ${spoken(total)}`,
+      positionOnly: (current: number) => spoken(current),
+      unavailable: "La vidéo de cette leçon arrive bientôt.",
+      failed: "La vidéo ne se charge pas. Vérifie ta connexion, puis recharge la page.",
+    },
     // Texte lu par les lecteurs d'écran : l'état ne passe jamais par la couleur seule.
     states: { completed: "terminée", current: "leçon en cours", locked: "verrouillée" },
     lockBadges: {
