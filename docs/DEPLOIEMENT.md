@@ -148,6 +148,12 @@ Une étape en échec arrête le déploiement, et la version précédente reste e
 1. Ouvrir la PR sur GitHub : le bot Vercel commente l'URL de la preview.
 2. Se connecter avec `etudiant@learnity.test` : le tableau de bord affiche « UNCHK · L3 · Semestre 5 ».
 3. Les e-mails (vérification, mot de passe) n'apparaissent que dans les logs du déploiement (Vercel › Deployment › Logs), avec le lien.
+4. **Après le merge**, ouvrir la preview de `develop`, pas celle de la branche de tâche.
+   - Au merge, GitHub supprime la branche, puis Neon supprime sa base `preview/<branche-git>`.
+   - L'ancienne preview n'a donc plus de base. Elle affiche « This page couldn't load » (erreur 500). Les logs du déploiement montrent `password authentication failed for user 'neondb_owner'`.
+   - C'est attendu : rien à corriger dans le code.
+   - La preview de `develop` a sa propre base, migrée et seedée à chaque build.
+   - Pour lire les logs depuis un terminal : `vercel logs --scope codecrafters-221s-projects --project learnity --query 'level:error'`. Le plan Hobby ne garde qu'environ 30 minutes de logs.
 
 ## Comptes de démo et tests de bout en bout
 
