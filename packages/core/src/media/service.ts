@@ -59,7 +59,7 @@ function isImageFile(extension: ImageExtension, head: Uint8Array): boolean {
   return startsWith(head, new Uint8Array([0xff, 0xd8, 0xff]));
 }
 
-/** Durée de validité de l'URL d'une image dans l'éditeur (la page est relue bien avant). */
+/** Durée de validité de l'URL d'une image (éditeur et lecteur : la page est relue bien avant). */
 const IMAGE_URL_TTL_SEC = 60 * 60;
 
 const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
@@ -86,7 +86,40 @@ const VIDEO_FAILURES: Record<Extract<VideoState, { status: "failed" }>["reason"]
   unreadable: "Cette vidéo est illisible. Exporte-la de nouveau en MP4, puis relance l'envoi.",
 };
 
+/** Signature des URL d'images d'un document, par identifiant d'asset. */
+export type ImageSigner = (assetIds: string[]) => Promise<Map<string, string>>;
+
+/**
+ * URL signées des images d'une leçon (BR-03). Pour l'éditeur admin, et pour le lecteur une fois
+ * `getAccess` accordé : c'est l'appelant qui vérifie l'accès.
+ */
+export function createImageSigner(
+  repo: Pick<MediaRepository, "findAssets">,
+  storage: StorageProvider,
+): ImageSigner {
+  return async (assetIds) => {
+    const assets = await repo.findAssets([...new Set(assetIds)]);
+    return new Map(
+      await Promise.all(
+        assets.map(
+          async (asset) =>
+            [
+              asset.id,
+              await storage.createDownloadUrl({
+                key: asset.providerRef,
+                filename: asset.filename,
+                expiresInSec: IMAGE_URL_TTL_SEC,
+              }),
+            ] as const,
+        ),
+      ),
+    );
+  };
+}
+
 export function createMediaService({ repo, audit, storage, video }: MediaDeps) {
+  const signImages = createImageSigner(repo, storage);
+
   async function lessonOrThrow(lessonId: string): Promise<LessonTarget> {
     const lesson = await repo.findLessonTarget(lessonId);
     if (!lesson) throw new NotFoundError("lesson");
@@ -309,23 +342,7 @@ export function createMediaService({ repo, audit, storage, video }: MediaDeps) {
       await lessonOrThrow(lessonId);
       const parsed = lessonContentSchema.safeParse(await repo.getLessonContent(lessonId));
       if (!parsed.success) return { type: "doc", content: [] };
-      const ids = [...new Set(imagesOf(parsed.data).map((node) => node.attrs.assetId))];
-      const assets = await repo.findAssets(ids);
-      const urls = new Map(
-        await Promise.all(
-          assets.map(
-            async (asset) =>
-              [
-                asset.id,
-                await storage.createDownloadUrl({
-                  key: asset.providerRef,
-                  filename: asset.filename,
-                  expiresInSec: IMAGE_URL_TTL_SEC,
-                }),
-              ] as const,
-          ),
-        ),
-      );
+      const urls = await signImages(imagesOf(parsed.data).map((node) => node.attrs.assetId));
       return withImageUrls(parsed.data, (assetId) => urls.get(assetId));
     },
 

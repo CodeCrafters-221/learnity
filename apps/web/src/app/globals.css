@@ -73,6 +73,68 @@
     border-radius: 14px;
     padding: 18px 20px;
   }
+  /*
+   * LRN-02 : page leçon (maquette « Leçon ») : texte plus grand que dans l'éditeur, code coloré par
+   * Shiki avec les tokens de la charte, surligneur en trait épais.
+   */
+  .lesson-reader {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 720px;
+    font-size: 16px;
+    line-height: 1.65;
+    --shiki-foreground: var(--inverse-fg);
+    --shiki-token-keyword: var(--inverse-accent);
+    --shiki-token-string: var(--surligneur);
+    --shiki-token-string-expression: var(--surligneur);
+    --shiki-token-constant: var(--surligneur);
+    --shiki-token-comment: var(--inverse-muted);
+    --shiki-token-function: var(--inverse-fg);
+    --shiki-token-parameter: var(--inverse-fg);
+    --shiki-token-punctuation: var(--inverse-fg);
+    --shiki-token-link: var(--inverse-accent);
+  }
+  @media (min-width: 768px) {
+    .lesson-reader {
+      font-size: 17px;
+      line-height: 1.7;
+    }
+  }
+  .lesson-reader > * + *,
+  .lesson-reader li > * + * {
+    margin-top: 0;
+  }
+  .lesson-reader li + li {
+    margin-top: 6px;
+  }
+  .lesson-reader h2 {
+    margin: 8px 0 0;
+  }
+  .lesson-reader mark {
+    background: linear-gradient(
+      transparent 58%,
+      var(--surligneur) 58%,
+      var(--surligneur) 92%,
+      transparent 92%
+    );
+    color: inherit;
+    font-weight: 600;
+  }
+  .lesson-reader figure pre {
+    margin: 0;
+    padding: 16px;
+    border-radius: 0;
+    font: 500 14px/1.6 var(--font-mono);
+  }
+  @media (min-width: 768px) {
+    .lesson-reader figure pre {
+      font-size: 15px;
+    }
+  }
+  .lesson-reader .lesson-callout-body > * + * {
+    margin-top: 8px;
+  }
   .lesson-callout-label {
     margin: 0 0 8px;
     font: 600 13px/1 var(--font-mono);

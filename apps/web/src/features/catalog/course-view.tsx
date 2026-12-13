@@ -2,7 +2,7 @@ import type { CoursePage } from "@learnity/core";
 import { buttonVariants, cn, formatFcfa } from "@learnity/ui";
 import Link from "next/link";
 
-import { catalogPath, routes } from "@/lib/routes";
+import { catalogPath, lessonPath, routes } from "@/lib/routes";
 import { fr } from "@/messages/fr";
 
 import { CourseProgram } from "./course-program";
@@ -166,7 +166,7 @@ export function CourseView({ course }: { course: CoursePage }) {
                 {t.programMeta(course.chapters.length, lessonCount)}
               </span>
             </div>
-            <CourseProgram chapters={course.chapters} />
+            <CourseProgram courseSlug={course.slug} chapters={course.chapters} />
           </section>
 
           <section aria-labelledby="avis" className="flex flex-col gap-4">
@@ -198,7 +198,7 @@ export function CourseView({ course }: { course: CoursePage }) {
             <p className="m-0 font-mono text-[13px] leading-none font-semibold tracking-[1px] text-ink-muted">
               {t.includedInPremium}
             </p>
-            {/* Paiement au sprint 5 : les boutons mènent à /premium et à l'inscription. */}
+            {/* Paiement au sprint 5 : les boutons d'achat mènent à /premium. */}
             <Link
               href={routes.premium}
               className={buttonVariants({ variant: "declic", size: "lg", block: true })}
@@ -207,7 +207,11 @@ export function CourseView({ course }: { course: CoursePage }) {
             </Link>
             {course.freeLessonCount > 0 ? (
               <Link
-                href={routes.signUp}
+                href={
+                  course.firstPreviewSlug
+                    ? lessonPath(course.slug, course.firstPreviewSlug)
+                    : routes.signUp
+                }
                 className={buttonVariants({ variant: "secondary", size: "lg", block: true })}
               >
                 {t.startFree(course.freeLessonCount)}

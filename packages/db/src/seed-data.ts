@@ -129,8 +129,54 @@ const textDocument = (heading: string, paragraph: string) => ({
   ],
 });
 
+// Leçon de démo complète (LRN-02), en aperçu pour un compte gratuit : gras, surligneur, code
+// coloré, encadré « À retenir ».
+const richDemoContent = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Un " },
+        { type: "text", text: "composant", marks: [{ type: "bold" }] },
+        {
+          type: "text",
+          text: " est une fonction qui renvoie un morceau d'interface. Tu l'écris une fois, puis tu le ",
+        },
+        { type: "text", text: "réutilises", marks: [{ type: "bold" }] },
+        { type: "text", text: " partout." },
+      ],
+    },
+    {
+      type: "codeBlock",
+      attrs: { language: "jsx" },
+      content: [
+        {
+          type: "text",
+          text: 'function Bonjour({ prenom }) {\n  // Le JSX ressemble à du HTML\n  return <h1>Bonjour {prenom} !</h1>;\n}\n\nexport default function App() {\n  return <Bonjour prenom="Awa" />;\n}',
+        },
+      ],
+    },
+    {
+      type: "callout",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Le nom d'un composant commence toujours par une " },
+            { type: "text", text: "majuscule", marks: [{ type: "highlight" }] },
+            { type: "text", text: " : sinon React le prend pour une balise HTML." },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 export const seedTextContent = (lesson: SeedLesson) =>
-  textDocument(lesson.title, "Contenu de démonstration créé par le seed.");
+  lesson.slug === "premier-composant"
+    ? richDemoContent
+    : textDocument(lesson.title, "Contenu de démonstration créé par le seed.");
 
 export const seedCourses: {
   slug: string;

@@ -74,6 +74,7 @@ export type PublishedCourseRow = {
   chapters: {
     title: string;
     lessons: {
+      slug: string;
       title: string;
       type: LessonType;
       previewRank: number | null;
@@ -299,6 +300,7 @@ export function createCatalogRepository(db: Database): CatalogRepository {
         db
           .select({
             chapterId: lessons.chapterId,
+            slug: lessons.slug,
             title: lessons.title,
             type: lessons.type,
             previewRank: lessons.previewRank,

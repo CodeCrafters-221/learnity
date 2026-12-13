@@ -154,17 +154,20 @@ test.describe("CAT-04 course page", () => {
     ).toBeVisible();
     await expect(page.getByText("Pas encore d'avis")).toBeVisible();
 
-    // Programme : premier chapitre ouvert, badges d'aperçu, aucune leçon cliquable au sprint 1.
+    // Programme : premier chapitre ouvert, badges d'aperçu ; chaque leçon mène au lecteur (LRN-02).
     const program = page.getByRole("region", { name: "Programme" });
     const chapters = program.getByRole("button");
     await expect(chapters.first()).toHaveAttribute("aria-expanded", "true");
     await expect(program.getByText("Aperçu public").first()).toBeVisible();
-    await expect(program.getByRole("link")).toHaveCount(0);
+    await expect(program.getByRole("link", { name: /Pourquoi React/ })).toHaveAttribute(
+      "href",
+      "/apprendre/react-debutant/pourquoi-react",
+    );
     const second = chapters.nth(1);
     await second.click();
     await expect(second).toHaveAttribute("aria-expanded", "true");
 
-    // Trois options d'accès : Premium, leçons gratuites (inscription), achat à vie.
+    // Trois options d'accès : Premium, leçons gratuites (1re leçon), achat à vie.
     const access = page.getByRole("complementary", { name: "Accéder au cours" });
     await expect(access.getByRole("link", { name: "Passer Premium" })).toHaveAttribute(
       "href",
@@ -172,7 +175,7 @@ test.describe("CAT-04 course page", () => {
     );
     await expect(access.getByRole("link", { name: /leçons? gratuites?/ })).toHaveAttribute(
       "href",
-      "/inscription",
+      "/apprendre/react-debutant/pourquoi-react",
     );
     await expect(access.getByRole("link", { name: /Acheter ce cours à vie/ })).toHaveAttribute(
       "href",

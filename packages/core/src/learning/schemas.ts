@@ -1,4 +1,6 @@
 // Apprentissage : droits d'accès et résultat de `getAccess` (BR-01, BR-02, BR-13).
+import type { LessonContent } from "../catalog/content";
+
 export const entitlementScopes = ["all_courses", "course", "reinforcement"] as const;
 export type EntitlementScope = (typeof entitlementScopes)[number];
 
@@ -33,3 +35,46 @@ export type Access =
       reason: "preview" | EntitlementSource;
     }
   | { granted: false; reason: AccessDenial };
+
+/** État d'une leçon dans le programme latéral du lecteur (LRN-03). */
+export type ProgramLessonState = "completed" | "current" | "available" | "locked";
+
+export type ProgramLesson = {
+  slug: string;
+  title: string;
+  type: "video" | "text";
+  state: ProgramLessonState;
+  /** Leçon verrouillée : ce qu'il faut pour l'ouvrir. */
+  lockedBy: AccessDenial | null;
+};
+
+/** LRN-01 à LRN-03 : tout ce que la page `/apprendre/[cours]/[lecon]` affiche. */
+export type LessonPage = {
+  course: {
+    slug: string;
+    title: string;
+    kind: "training" | "reinforcement";
+    lessonCount: number;
+  };
+  lesson: {
+    slug: string;
+    title: string;
+    type: "video" | "text";
+    /** Numéros affichés « LEÇON 1 · CHAPITRE 2 », à partir de 1. */
+    chapterNumber: number;
+    numberInChapter: number;
+  };
+  chapters: { title: string; lessons: ProgramLesson[] }[];
+  access: Access;
+  /** Droit payant sur le cours : progression suivie (BR-13). */
+  paid: boolean;
+  /** Leçons terminées, `null` sans droit payant (rien n'est suivi). */
+  completedCount: number | null;
+  /** Leçons que l'apprenant ne peut pas ouvrir aujourd'hui. */
+  lockedCount: number;
+  /** Résumé de la leçon, seulement si l'accès est accordé. */
+  content: LessonContent | null;
+  /** URL signées des images du résumé, par identifiant d'asset (BR-03). */
+  imageUrls: Record<string, string>;
+  next: { slug: string; title: string } | null;
+};

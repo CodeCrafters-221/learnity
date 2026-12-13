@@ -7,6 +7,8 @@ import { expect, type Page } from "@playwright/test";
 export const demo = {
   student: { email: "etudiant@learnity.test", name: "Étudiant Démo" },
   admin: { email: "admin@learnity.test", name: "Admin Démo" },
+  // Droit `all_courses` d'un an (BR-02), en attendant le paiement.
+  premium: { email: "premium@learnity.test", name: "Premium Démo" },
   password: process.env.SEED_DEMO_PASSWORD ?? "learnity-demo-2026",
 };
 

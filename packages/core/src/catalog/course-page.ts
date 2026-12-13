@@ -7,6 +7,8 @@ import type { CourseFormat, CourseLevel, CoverTone, LessonType } from "./schemas
 export type LessonBadge = "public_preview" | "free_preview" | "premium";
 
 export type CoursePageLesson = {
+  /** Segment d'URL du lecteur : `/apprendre/[cours]/[lecon]` (LRN-02). */
+  slug: string;
   title: string;
   type: LessonType;
   badge: LessonBadge;
@@ -36,6 +38,8 @@ export type CoursePage = {
   /** Somme des durées des vidéos, en secondes. */
   totalDurationSec: number;
   chapters: { title: string; lessons: CoursePageLesson[] }[];
+  /** Première leçon en aperçu public (rang 1) : « Commencer les leçons gratuites ». */
+  firstPreviewSlug: string | null;
 };
 
 export function lessonBadge(previewRank: number | null): LessonBadge {
