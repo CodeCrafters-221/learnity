@@ -142,6 +142,8 @@ export type CourseForEdit = {
   prerequisites: string[];
   lifetimePrice: number | null;
   status: CourseStatus;
+  /** CAT-02 : brouillon annoncé « Bientôt disponible » dans le catalogue. */
+  comingSoon: boolean;
   publishedAt: Date | null;
   updatedAt: Date;
   tagIds: string[];

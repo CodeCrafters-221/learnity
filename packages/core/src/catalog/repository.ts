@@ -8,8 +8,11 @@ import {
   courseTags,
   desc,
   eq,
+  gte,
+  inArray,
   isNull,
   lessons,
+  or,
   mediaAssets,
   sql,
   tags,
@@ -17,9 +20,12 @@ import {
 
 import type { Database } from "../shared/database.repository";
 import { hasLessonContent } from "./content";
+import type { CatalogFormat } from "./public-catalog";
 import type {
   CourseForEdit,
+  CourseFormat,
   CourseKind,
+  CourseLevel,
   CourseListItem,
   CourseOutline,
   CourseStatus,
@@ -39,6 +45,30 @@ export type CategoryRow = {
 };
 
 export type NewCategory = Omit<CategoryRow, "id">;
+
+/** CAT-02 : filtres traduits en conditions SQL par le service. */
+export type CatalogCourseFilter = {
+  /** null = toutes les catégories. */
+  categoryIds: string[] | null;
+  levels: CourseLevel[];
+  formats: CatalogFormat[];
+  preview: boolean;
+  publishedSince: Date | null;
+  q: string;
+};
+
+export type CatalogCourseRow = {
+  slug: string;
+  title: string;
+  categoryId: string | null;
+  level: CourseLevel;
+  format: CourseFormat;
+  lessonCount: number;
+  freeLessonCount: number;
+  coverTone: CoverTone | null;
+  coverGlyph: string | null;
+  comingSoon: boolean;
+};
 export type CategoryPatch = Partial<NewCategory>;
 export type NewTag = Omit<Tag, "id">;
 export type NewCourse = {
@@ -81,6 +111,12 @@ export type LessonPatch = Pick<LessonRow, "title" | "type" | "previewRank" | "xp
 
 export type CatalogRepository = {
   listCategories(): Promise<CategoryRow[]>;
+  /** CAT-02 : cours visibles au public (publiés, ou brouillons annoncés « Bientôt »). */
+  listCatalogCourses(filter: CatalogCourseFilter): Promise<CatalogCourseRow[]>;
+  /** Catégories qui portent au moins un cours visible au public. */
+  listCatalogCategoryIds(): Promise<string[]>;
+  /** Un cours (même brouillon ou supprimé) porte déjà ce slug : réservé pour la fiche cours. */
+  isCourseSlug(slug: string): Promise<boolean>;
   findCategory(id: string): Promise<CategoryRow | null>;
   insertCategory(category: NewCategory): Promise<{ id: string }>;
   updateCategory(id: string, patch: CategoryPatch): Promise<void>;
@@ -107,6 +143,7 @@ export type CatalogRepository = {
   /** Met à jour le cours et remplace ses tags, en une transaction. */
   updateCourse(courseId: string, patch: CoursePatch, tagIds: string[]): Promise<void>;
   setCourseStatus(courseId: string, status: CourseStatus, publishedAt: Date | null): Promise<void>;
+  setComingSoon(courseId: string, comingSoon: boolean): Promise<void>;
   softDeleteCourse(courseId: string, at: Date): Promise<void>;
   /** ADM-04 : une modification de la structure compte comme une modification du cours. */
   touchCourse(courseId: string): Promise<void>;
@@ -139,7 +176,71 @@ export function createCatalogRepository(db: Database): CatalogRepository {
     position: categories.position,
   };
 
+  const visible = and(
+    eq(courses.kind, "training"),
+    isNull(courses.deletedAt),
+    or(eq(courses.status, "published"), eq(courses.comingSoon, true)),
+  );
+
   return {
+    async listCatalogCourses(filter) {
+      const publishedOnly = filter.preview || filter.publishedSince !== null;
+      const pattern = `%${filter.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+      const freeLessons = sql<number>`(select count(*)::int from ${lessons} where ${lessons.courseId} = ${courses.id} and ${lessons.previewRank} is not null)`;
+      const formatMatches = filter.formats.flatMap((format): CourseFormat[] => [format, "mixed"]);
+      return db
+        .select({
+          slug: courses.slug,
+          title: courses.title,
+          categoryId: courses.categoryId,
+          level: courses.level,
+          format: courses.format,
+          lessonCount: sql<number>`(select count(*)::int from ${lessons} where ${lessons.courseId} = ${courses.id})`,
+          freeLessonCount: freeLessons,
+          coverTone: courses.coverTone,
+          coverGlyph: courses.coverGlyph,
+          comingSoon: sql<boolean>`${courses.status} = 'draft'`,
+        })
+        .from(courses)
+        .leftJoin(categories, eq(categories.id, courses.categoryId))
+        .where(
+          and(
+            visible,
+            publishedOnly ? eq(courses.status, "published") : undefined,
+            filter.categoryIds ? inArray(courses.categoryId, filter.categoryIds) : undefined,
+            filter.levels.length > 0 ? inArray(courses.level, filter.levels) : undefined,
+            formatMatches.length > 0 ? inArray(courses.format, formatMatches) : undefined,
+            filter.preview ? sql`${freeLessons} > 0` : undefined,
+            filter.publishedSince ? gte(courses.publishedAt, filter.publishedSince) : undefined,
+            filter.q
+              ? or(
+                  sql`to_tsvector('french', ${courses.title} || ' ' || ${courses.summary}) @@ websearch_to_tsquery('french', ${filter.q})`,
+                  sql`${courses.title} ilike ${pattern}`,
+                  sql`${categories.name} ilike ${pattern}`,
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(
+          desc(courses.status),
+          sql`${courses.publishedAt} desc nulls last`,
+          asc(courses.title),
+        );
+    },
+
+    async listCatalogCategoryIds() {
+      const rows = await db
+        .selectDistinct({ categoryId: courses.categoryId })
+        .from(courses)
+        .where(visible);
+      return rows.flatMap((row) => (row.categoryId ? [row.categoryId] : []));
+    },
+
+    async isCourseSlug(slug) {
+      const [row] = await db.select({ id: courses.id }).from(courses).where(eq(courses.slug, slug));
+      return row !== undefined;
+    },
+
     listCategories: () =>
       db
         .select(categoryColumns)
@@ -338,6 +439,7 @@ export function createCatalogRepository(db: Database): CatalogRepository {
           prerequisites: courses.prerequisites,
           lifetimePrice: courses.lifetimePrice,
           status: courses.status,
+          comingSoon: courses.comingSoon,
           publishedAt: courses.publishedAt,
           updatedAt: courses.updatedAt,
           lessonCount: sql<number>`(select count(*)::int from ${lessons} where ${lessons.courseId} = ${courses.id})`,
@@ -364,7 +466,16 @@ export function createCatalogRepository(db: Database): CatalogRepository {
     },
 
     async setCourseStatus(courseId, status, publishedAt) {
-      await db.update(courses).set({ status, publishedAt }).where(eq(courses.id, courseId));
+      // Une fois publié, le cours n'est plus « Bientôt » ; il ne le redevient pas en brouillon.
+      const patch =
+        status === "published"
+          ? { status, publishedAt, comingSoon: false }
+          : { status, publishedAt };
+      await db.update(courses).set(patch).where(eq(courses.id, courseId));
+    },
+
+    async setComingSoon(courseId, comingSoon) {
+      await db.update(courses).set({ comingSoon }).where(eq(courses.id, courseId));
     },
 
     async softDeleteCourse(courseId, at) {

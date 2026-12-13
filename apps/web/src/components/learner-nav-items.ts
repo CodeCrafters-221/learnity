@@ -23,7 +23,7 @@ export const learnerNavItems: LearnerNavItem[] = [
     icon: House,
   },
   {
-    href: routes.formations,
+    href: routes.catalog,
     label: fr.learnerNav.links.formations,
     shortLabel: fr.learnerNav.links.formations,
     icon: BookOpen,

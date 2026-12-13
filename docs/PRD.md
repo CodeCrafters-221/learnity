@@ -136,7 +136,7 @@ Priorités : **P0** indispensable au lancement · **P1** dans la V1 si le planni
 | ID | Exigence | Priorité | Écran |
 | --- | --- | --- | --- |
 | CAT-01 | Arbre de catégories : domaine › technologie (ex. Développement web › React), libre et géré dans l'admin | P0 | Catalogue |
-| CAT-02 | Liste des cours publiés avec filtres domaine, technologie, niveau (débutant, intermédiaire, avancé), format, aperçu gratuit | P0 | Catalogue |
+| CAT-02 | Liste des cours publiés avec filtres domaine, technologie, niveau (débutant, intermédiaire, avancé), format, aperçu gratuit, nouveautés (publiés depuis moins de 30 jours) ; un brouillon annoncé par l'admin apparaît en carte « Bientôt disponible », non cliquable | P0 | Catalogue |
 | CAT-03 | Recherche plein texte (titre, matière) | P1 | Catalogue |
 | CAT-04 | Fiche cours : objectifs, prérequis, technologies, niveau, programme (chapitres › leçons avec badge Aperçu/Premium), durée, format, avis, 3 options d'accès | P0 | Cours |
 | CAT-05 | URLs SEO : `/cours/[categorie]/[sous-categorie]`, `/cours/[slug]` ; `/cours` est canonique, `/formations` y redirige (308) ; un slug est unique entre catégories et cours | P0 | — |
