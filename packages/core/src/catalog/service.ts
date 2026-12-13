@@ -3,6 +3,7 @@ import { assertAdmin } from "../accounts/policies";
 import type { AuditLog } from "../shared/audit.repository";
 import { NotFoundError, ValidationError } from "../shared/errors";
 import { slugify } from "../shared/slug";
+import { lessonBadge, type CoursePage } from "./course-page";
 import { getPublicationChecklist, isPublishable } from "./policies";
 import {
   catalogQuerySchema,
@@ -491,6 +492,52 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
             comingSoon: row.comingSoon,
           };
         }),
+      };
+    },
+
+    /** CAT-04 : fiche publique d'un cours publié ; null s'il n'existe pas ou n'est pas publié. */
+    async getCoursePage(slug: string): Promise<CoursePage | null> {
+      const [course, all] = await Promise.all([
+        repo.findPublishedCourse(slug),
+        repo.listCategories(),
+      ]);
+      if (!course) return null;
+      const category = all.find((c) => c.id === course.categoryId);
+      const parent = category?.parentId ? all.find((c) => c.id === category.parentId) : undefined;
+      const pick = (row: CategoryRow | undefined) =>
+        row ? { name: row.name, slug: row.slug } : null;
+      const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
+      const newSince = now().getTime() - NEW_COURSE_DAYS * DAY_MS;
+      return {
+        slug: course.slug,
+        title: course.title,
+        summary: course.summary,
+        domain: pick(parent ?? category),
+        technology: parent ? pick(category) : null,
+        level: course.level,
+        format: course.format,
+        objectives: course.objectives,
+        prerequisites: course.prerequisites,
+        tone: course.coverTone ?? category?.tone ?? "ink",
+        glyph: course.coverGlyph ?? category?.glyph ?? "</>",
+        lifetimePrice: course.lifetimePrice,
+        publishedAt: course.publishedAt?.toISOString() ?? null,
+        isNew: course.publishedAt !== null && course.publishedAt.getTime() >= newSince,
+        lessonCount: lessons.length,
+        freeLessonCount: lessons.filter((lesson) => lesson.previewRank !== null).length,
+        totalDurationSec: lessons.reduce(
+          (sum, lesson) => sum + (lesson.type === "video" ? (lesson.durationSec ?? 0) : 0),
+          0,
+        ),
+        chapters: course.chapters.map((chapter) => ({
+          title: chapter.title,
+          lessons: chapter.lessons.map((lesson) => ({
+            title: lesson.title,
+            type: lesson.type,
+            badge: lessonBadge(lesson.previewRank),
+            durationSec: lesson.type === "video" && lesson.durationSec ? lesson.durationSec : null,
+          })),
+        })),
       };
     },
 

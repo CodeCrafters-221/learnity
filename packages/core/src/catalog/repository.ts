@@ -57,6 +57,31 @@ export type CatalogCourseFilter = {
   q: string;
 };
 
+/** CAT-04 : cours publié lu par son slug, avec son programme. */
+export type PublishedCourseRow = {
+  slug: string;
+  title: string;
+  summary: string;
+  categoryId: string | null;
+  level: CourseLevel;
+  format: CourseFormat;
+  objectives: string[];
+  prerequisites: string[];
+  coverTone: CoverTone | null;
+  coverGlyph: string | null;
+  lifetimePrice: number | null;
+  publishedAt: Date | null;
+  chapters: {
+    title: string;
+    lessons: {
+      title: string;
+      type: LessonType;
+      previewRank: number | null;
+      durationSec: number | null;
+    }[];
+  }[];
+};
+
 export type CatalogCourseRow = {
   slug: string;
   title: string;
@@ -115,6 +140,8 @@ export type CatalogRepository = {
   listCatalogCourses(filter: CatalogCourseFilter): Promise<CatalogCourseRow[]>;
   /** Catégories qui portent au moins un cours visible au public. */
   listCatalogCategoryIds(): Promise<string[]>;
+  /** CAT-04 : cours de formation publié et non supprimé, avec chapitres et leçons dans l'ordre. */
+  findPublishedCourse(slug: string): Promise<PublishedCourseRow | null>;
   /** Un cours (même brouillon ou supprimé) porte déjà ce slug : réservé pour la fiche cours. */
   isCourseSlug(slug: string): Promise<boolean>;
   findCategory(id: string): Promise<CategoryRow | null>;
@@ -234,6 +261,63 @@ export function createCatalogRepository(db: Database): CatalogRepository {
         .from(courses)
         .where(visible);
       return rows.flatMap((row) => (row.categoryId ? [row.categoryId] : []));
+    },
+
+    async findPublishedCourse(slug) {
+      const [course] = await db
+        .select({
+          id: courses.id,
+          slug: courses.slug,
+          title: courses.title,
+          summary: courses.summary,
+          categoryId: courses.categoryId,
+          level: courses.level,
+          format: courses.format,
+          objectives: courses.objectives,
+          prerequisites: courses.prerequisites,
+          coverTone: courses.coverTone,
+          coverGlyph: courses.coverGlyph,
+          lifetimePrice: courses.lifetimePrice,
+          publishedAt: courses.publishedAt,
+        })
+        .from(courses)
+        .where(
+          and(
+            eq(courses.slug, slug),
+            eq(courses.kind, "training"),
+            eq(courses.status, "published"),
+            isNull(courses.deletedAt),
+          ),
+        );
+      if (!course) return null;
+      const [chapterRows, lessonRows] = await Promise.all([
+        db
+          .select({ id: chapters.id, title: chapters.title })
+          .from(chapters)
+          .where(eq(chapters.courseId, course.id))
+          .orderBy(asc(chapters.position)),
+        db
+          .select({
+            chapterId: lessons.chapterId,
+            title: lessons.title,
+            type: lessons.type,
+            previewRank: lessons.previewRank,
+            durationSec: lessons.durationSec,
+          })
+          .from(lessons)
+          .where(eq(lessons.courseId, course.id))
+          .orderBy(asc(lessons.position)),
+      ]);
+      const { id: _id, ...fields } = course;
+      return {
+        ...fields,
+        chapters: chapterRows.map((chapter) => ({
+          title: chapter.title,
+          lessons: lessonRows
+            .filter((lesson) => lesson.chapterId === chapter.id)
+            .map(({ chapterId: _chapter, ...lesson }) => lesson),
+        })),
+      };
     },
 
     async isCourseSlug(slug) {

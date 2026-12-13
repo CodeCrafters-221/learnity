@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { demo, signIn, useFreshIp } from "./fixtures";
 
-// CAT-02, CAT-03, CAT-05 : catalogue public, lu sur le seed (« HTML et CSS : tes premiers pas »,
+// CAT-02 à CAT-05 : catalogue public et fiche cours, lu sur le seed (« HTML et CSS : tes premiers pas »,
 // débutant ; « React pour débutants », intermédiaire). Chaque test d'écriture crée son brouillon.
 const server = expect.configure({ timeout: 15_000 });
 const unique = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
@@ -131,5 +131,67 @@ test.describe("CAT-02 public catalog", () => {
     await page.getByRole("button", { name: "Supprimer", exact: true }).click();
     await page.getByRole("button", { name: "Oui, supprimer ce cours" }).click();
     await server(page).toHaveURL(/\/admin\/cours$/);
+  });
+});
+
+test.describe("CAT-04 course page", () => {
+  test.beforeEach(async ({ page }) => {
+    await useFreshIp(page);
+  });
+
+  test("CAT-04 shows the course page from its catalog card, accessibly, with Course data", async ({
+    page,
+  }) => {
+    await page.goto("/cours");
+    await page.getByRole("link", { name: /React pour débutants/ }).click();
+    await server(page).toHaveURL(/\/cours\/react-debutant$/);
+    await expect(page).toHaveTitle(/React pour débutants/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "React pour débutants" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Ce que tu sauras faire" }),
+    ).toBeVisible();
+    await expect(page.getByText("Pas encore d'avis")).toBeVisible();
+
+    // Programme : premier chapitre ouvert, badges d'aperçu, aucune leçon cliquable au sprint 1.
+    const program = page.getByRole("region", { name: "Programme" });
+    const chapters = program.getByRole("button");
+    await expect(chapters.first()).toHaveAttribute("aria-expanded", "true");
+    await expect(program.getByText("Aperçu public").first()).toBeVisible();
+    await expect(program.getByRole("link")).toHaveCount(0);
+    const second = chapters.nth(1);
+    await second.click();
+    await expect(second).toHaveAttribute("aria-expanded", "true");
+
+    // Trois options d'accès : Premium, leçons gratuites (inscription), achat à vie.
+    const access = page.getByRole("complementary", { name: "Accéder au cours" });
+    await expect(access.getByRole("link", { name: "Passer Premium" })).toHaveAttribute(
+      "href",
+      "/premium",
+    );
+    await expect(access.getByRole("link", { name: /leçons? gratuites?/ })).toHaveAttribute(
+      "href",
+      "/inscription",
+    );
+    await expect(access.getByRole("link", { name: /Acheter ce cours à vie/ })).toHaveAttribute(
+      "href",
+      "/premium",
+    );
+
+    const jsonLd = JSON.parse(
+      (await page.locator('script[type="application/ld+json"]').textContent()) ?? "{}",
+    );
+    expect(jsonLd).toMatchObject({
+      "@type": "Course",
+      name: "React pour débutants",
+      inLanguage: "fr",
+      provider: { name: "Learnity" },
+    });
+    await expectAccessible(page);
+  });
+
+  test("CAT-04 has no page for an unpublished course", async ({ page }) => {
+    expect((await page.request.get("/cours/flutter-premiere-app")).status()).toBe(404);
   });
 });

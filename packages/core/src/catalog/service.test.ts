@@ -178,6 +178,36 @@ function memoryRepo() {
       ...new Set(visible().flatMap((c) => (c.categoryId ? [c.categoryId] : []))),
     ],
     isCourseSlug: async (slug) => courses.some((c) => c.slug === slug),
+    findPublishedCourse: async (slug) => {
+      const c = courses.find(
+        (course) =>
+          course.slug === slug && course.status === "published" && course.deletedAt === null,
+      );
+      if (!c) return null;
+      return {
+        slug: c.slug,
+        title: c.title,
+        summary: c.summary,
+        categoryId: c.categoryId,
+        level: c.level,
+        format: c.format,
+        objectives: c.objectives,
+        prerequisites: c.prerequisites,
+        coverTone: null,
+        coverGlyph: null,
+        lifetimePrice: c.lifetimePrice,
+        publishedAt: c.publishedAt,
+        chapters: c.chapters.map((chapter) => ({
+          title: chapter.title,
+          lessons: chapter.lessons.map((lesson) => ({
+            title: lesson.title,
+            type: lesson.type,
+            previewRank: lesson.previewRank,
+            durationSec: lesson.type === "video" ? 600 : 0,
+          })),
+        })),
+      };
+    },
     setComingSoon: async (courseId, comingSoon) => {
       const course = live(courseId);
       if (course) course.comingSoon = comingSoon;
@@ -1022,5 +1052,78 @@ describe("catalog service — public catalog", () => {
     if (announced) Object.assign(announced, readyFields);
     await service.publishCourse(admin, "course-2");
     expect(memory.course("course-2")?.comingSoon).toBe(false);
+  });
+});
+
+describe("catalog service — course page", () => {
+  const lesson = (id: string, type: "video" | "text", previewRank: number | null) => ({
+    id,
+    slug: id,
+    title: `Leçon ${id}`,
+    xpReward: 10,
+    type,
+    previewRank,
+    hasReadyVideo: type === "video",
+    hasTextContent: type === "text",
+  });
+
+  function published() {
+    const memory = memoryRepo();
+    const course = memory.course("course-1");
+    if (course) {
+      Object.assign(course, readyFields, {
+        status: "published",
+        publishedAt: new Date(clock.getTime() - 40 * 24 * 60 * 60 * 1000),
+        prerequisites: ["Les bases de JavaScript"],
+        lifetimePrice: 15000,
+        chapters: [
+          {
+            id: "chapter-1",
+            title: "Les bases",
+            lessons: [
+              lesson("l1", "video", 1),
+              lesson("l2", "video", 2),
+              lesson("l3", "text", 3),
+              lesson("l4", "video", null),
+            ],
+          },
+        ],
+      });
+    }
+    return { memory, service: memory.service() };
+  }
+
+  it("CAT-04 builds the course page with preview badges, duration and categories", async () => {
+    const { service } = published();
+    const page = await service.getCoursePage("react-debutant");
+    expect(page).toMatchObject({
+      title: "React débutant",
+      domain: { name: "Développement web", slug: "developpement-web" },
+      technology: { name: "React", slug: "react" },
+      prerequisites: ["Les bases de JavaScript"],
+      lifetimePrice: 15000,
+      isNew: false,
+      lessonCount: 4,
+      freeLessonCount: 3,
+      totalDurationSec: 1800,
+      tone: "declic",
+      glyph: "⚛",
+    });
+    expect(page?.chapters[0]?.lessons.map((l) => [l.badge, l.durationSec])).toEqual([
+      ["public_preview", 600],
+      ["free_preview", 600],
+      ["free_preview", null],
+      ["premium", 600],
+    ]);
+    // Mis en cache en JSON : aucune Date.
+    expect(JSON.parse(JSON.stringify(page))).toEqual(page);
+  });
+
+  it("CAT-04 hides drafts and deleted courses", async () => {
+    const { memory, service } = published();
+    expect(await service.getCoursePage("brouillon-inconnu")).toBeNull();
+    const course = memory.course("course-1");
+    if (course) course.status = "draft";
+    expect(await service.getCoursePage("react-debutant")).toBeNull();
   });
 });
