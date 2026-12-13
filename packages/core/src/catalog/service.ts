@@ -525,6 +525,7 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
         isNew: course.publishedAt !== null && course.publishedAt.getTime() >= newSince,
         lessonCount: lessons.length,
         freeLessonCount: lessons.filter((lesson) => lesson.previewRank !== null).length,
+        firstPreviewSlug: lessons.find((lesson) => lesson.previewRank === 1)?.slug ?? null,
         totalDurationSec: lessons.reduce(
           (sum, lesson) => sum + (lesson.type === "video" ? (lesson.durationSec ?? 0) : 0),
           0,
@@ -532,6 +533,7 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
         chapters: course.chapters.map((chapter) => ({
           title: chapter.title,
           lessons: chapter.lessons.map((lesson) => ({
+            slug: lesson.slug,
             title: lesson.title,
             type: lesson.type,
             badge: lessonBadge(lesson.previewRank),

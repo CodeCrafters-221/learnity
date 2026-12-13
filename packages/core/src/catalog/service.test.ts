@@ -200,6 +200,7 @@ function memoryRepo() {
         chapters: c.chapters.map((chapter) => ({
           title: chapter.title,
           lessons: chapter.lessons.map((lesson) => ({
+            slug: lesson.slug,
             title: lesson.title,
             type: lesson.type,
             previewRank: lesson.previewRank,

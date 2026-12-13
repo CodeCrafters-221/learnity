@@ -12,7 +12,7 @@ import { createLearningService } from "./learning/service";
 import { createLocalStorage, type LocalStorage } from "./media/local-storage";
 import { createR2Storage, type R2StorageConfig } from "./media/r2-storage";
 import { createMediaRepository } from "./media/repository";
-import { createMediaService } from "./media/service";
+import { createImageSigner, createMediaService } from "./media/service";
 import type { StorageProvider } from "./media/storage";
 import { createFakeVideoProvider } from "./media/video";
 import { createAuditLog } from "./shared/audit.repository";
@@ -58,10 +58,14 @@ export function createCore(config: CoreConfig) {
     repo: createCatalogRepository(db),
     audit: createAuditLog(db),
   });
-  const learning = createLearningService({ repo: createLearningRepository(db) });
   const { storage, localStorage } = createStorage(config.storage, config.secret);
+  const mediaRepo = createMediaRepository(db);
+  const learning = createLearningService({
+    repo: createLearningRepository(db),
+    signImages: createImageSigner(mediaRepo, storage),
+  });
   const media = createMediaService({
-    repo: createMediaRepository(db),
+    repo: mediaRepo,
     audit: createAuditLog(db),
     storage,
     video: createFakeVideoProvider(storage),

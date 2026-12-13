@@ -70,3 +70,13 @@ export function safeRedirect(value: unknown, fallback: string = routes.dashboard
   }
   return value;
 }
+
+/** LRN-01, LRN-02 : lecteur d'une leçon, `/apprendre/[cours]/[lecon]`. */
+export function lessonPath(courseSlug: string, lessonSlug: string): string {
+  return `/apprendre/${courseSlug}/${lessonSlug}`;
+}
+
+/** Page de connexion (ou d'inscription) qui ramène ensuite à `returnTo`. */
+export function withReturnTo(path: string, returnTo: string): string {
+  return `${path}?redirection=${encodeURIComponent(returnTo)}`;
+}

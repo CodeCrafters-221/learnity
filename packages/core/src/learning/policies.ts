@@ -18,16 +18,16 @@ export function isActiveEntitlement(entitlement: Entitlement, now: Date): boolea
  * Le droit qui ouvre ce cours, s'il existe. Formation : `all_courses` (Premium) ou `course` (achat
  * de ce cours). Renforcement : `reinforcement` seulement ; Premium seul ne l'ouvre pas.
  */
-function matchingEntitlement(
-  lesson: LessonForAccess,
+export function courseEntitlement(
+  course: Pick<LessonForAccess, "courseId" | "courseKind">,
   entitlements: Entitlement[],
   now: Date,
 ): Entitlement | undefined {
   return entitlements.find((entitlement) => {
     if (!isActiveEntitlement(entitlement, now)) return false;
-    if (lesson.courseKind === "reinforcement") return entitlement.scope === "reinforcement";
+    if (course.courseKind === "reinforcement") return entitlement.scope === "reinforcement";
     if (entitlement.scope === "all_courses") return true;
-    return entitlement.scope === "course" && entitlement.courseId === lesson.courseId;
+    return entitlement.scope === "course" && entitlement.courseId === course.courseId;
   });
 }
 
@@ -42,7 +42,7 @@ export function decideAccess(
   now: Date,
 ): Access {
   if (userId) {
-    const entitlement = matchingEntitlement(lesson, entitlements, now);
+    const entitlement = courseEntitlement(lesson, entitlements, now);
     if (entitlement) return { granted: true, reason: entitlement.source };
   }
   // Le renforcement n'a aucun aperçu gratuit.

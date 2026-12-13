@@ -1,4 +1,15 @@
 // Textes de l'interface en français (tutoiement). Un fichier par langue ; jamais de texte en dur dans les composants.
+// Langages des blocs de code, partagés par l'éditeur et le lecteur de leçon.
+const codeLanguages = {
+  jsx: "JSX",
+  javascript: "JavaScript",
+  typescript: "TypeScript",
+  html: "HTML",
+  css: "CSS",
+  dart: "Dart",
+  bash: "Bash",
+} as const;
+
 export const fr = {
   meta: {
     title: "Learnity",
@@ -10,6 +21,9 @@ export const fr = {
     skipToContent: "Aller au contenu",
     homeLabel: "Learnity, accueil",
     unchkIndependence: "Learnity est indépendant de l'UNCHK.",
+    codeLanguages,
+    // Étiquette de l'encadré « À retenir » (éditeur et lecteur de leçon).
+    rememberLabel: "À RETENIR",
   },
   publicNav: {
     label: "Navigation principale",
@@ -35,6 +49,55 @@ export const fr = {
       renforcementShort: "Renfo",
       courses: "Mes cours",
       profile: "Profil",
+    },
+  },
+  // LRN-01 à LRN-03 : lecteur de leçon (maquettes « Leçon » et « Leçon mobile »).
+  player: {
+    backToDashboard: "Retour au tableau de bord",
+    backToCourse: "Retour au cours",
+    profile: "Mon profil",
+    signIn: "Connexion",
+    progress: (done: number, total: number) => `${done} / ${total}`,
+    progressLabel: (done: number, total: number) =>
+      `${done} ${done > 1 ? "leçons terminées" : "leçon terminée"} sur ${total}`,
+    program: "Programme du cours",
+    chapterLabel: (number: number, title: string) =>
+      `${String(number).padStart(2, "0")} · ${title.toLocaleUpperCase("fr")}`,
+    overline: (lesson: number, chapter: number) => `LEÇON ${lesson} · CHAPITRE ${chapter}`,
+    next: "Leçon suivante →",
+    nextShort: "Suivante →",
+    tabsLabel: "Contenu de la leçon",
+    tabs: { summary: "Résumé", program: "Programme" },
+    emptySummary: "Le résumé de cette leçon arrive bientôt.",
+    // Texte lu par les lecteurs d'écran : l'état ne passe jamais par la couleur seule.
+    states: { completed: "terminée", current: "leçon en cours", locked: "verrouillée" },
+    lockBadges: {
+      login_required: "Aperçu",
+      premium_required: "Premium",
+      reinforcement_required: "Renforcement",
+    },
+    unlockTitle: (n: number) =>
+      n === 1 ? "Débloque la leçon suivante" : `Débloque les ${n} leçons suivantes`,
+    goPremium: "Passer Premium",
+    seeReinforcementPlans: "Voir le Pass Renforcement",
+    locked: {
+      login_required: {
+        title: "Crée ton compte gratuit pour lire cette leçon",
+        text: "Avec un compte gratuit, tu lis les 3 premières leçons de chaque formation.",
+        cta: "Créer mon compte",
+      },
+      premium_required: {
+        title: "Cette leçon est réservée aux membres Premium",
+        text: "Premium ouvre toutes les formations, les quiz, le code source et le classement. Tu peux aussi acheter ce cours à vie depuis sa fiche.",
+        cta: "Passer Premium",
+      },
+      reinforcement_required: {
+        title: "Ce contenu fait partie du Pass Renforcement",
+        text: "Le Pass Renforcement ouvre les leçons, les ressources, les quiz et la prépa examen de ton semestre.",
+        cta: "Voir le Pass Renforcement",
+      },
+      signIn: "J'ai déjà un compte",
+      courseSheet: "Voir la fiche du cours",
     },
   },
   footer: {
@@ -492,15 +555,7 @@ export const fr = {
         codeBlock: "Bloc de code",
         codeBlockLabel: "</> Bloc de code",
         language: "Langage",
-        languages: {
-          jsx: "JSX",
-          javascript: "JavaScript",
-          typescript: "TypeScript",
-          html: "HTML",
-          css: "CSS",
-          dart: "Dart",
-          bash: "Bash",
-        },
+        languages: codeLanguages,
         callout: "À retenir",
         calloutAria: "Encadré à retenir",
         calloutLabel: "À RETENIR",

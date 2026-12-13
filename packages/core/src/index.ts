@@ -80,13 +80,24 @@ export {
 } from "./catalog/public-catalog";
 export {
   codeLanguages,
+  type ContentBlock,
+  type ContentInline,
+  type ContentListItem,
   lessonContentSchema,
   type CodeLanguage,
   type EditorContent,
   type LessonContent,
 } from "./catalog/content";
 export { hasPaidAccess } from "./learning/policies";
-export type { Access, AccessDenial, EntitlementScope, EntitlementSource } from "./learning/schemas";
+export type {
+  Access,
+  AccessDenial,
+  EntitlementScope,
+  EntitlementSource,
+  LessonPage,
+  ProgramLesson,
+  ProgramLessonState,
+} from "./learning/schemas";
 
 export {
   imageAccept,

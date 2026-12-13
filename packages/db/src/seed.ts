@@ -252,7 +252,8 @@ try {
             position: lessonIndex,
             previewRank: lesson.previewRank,
             videoAssetId,
-            content: lesson.type === "text" ? seedTextContent(lesson) : null,
+            // Résumé de la leçon (ADM-06) : texte ou vidéo, comme dans l'éditeur.
+            content: seedTextContent(lesson),
             durationSec: lesson.durationSec,
           });
         }
