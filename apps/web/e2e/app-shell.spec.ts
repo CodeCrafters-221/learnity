@@ -7,7 +7,6 @@ const isMobile = (projectName: string) => projectName === "mobile-390";
 
 const publicPages = [
   "/",
-  "/formations",
   "/renforcement",
   "/premium",
   "/blog",

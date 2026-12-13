@@ -67,6 +67,17 @@ export {
   visibilityOf,
 } from "./catalog/schemas";
 export {
+  catalogFormats,
+  catalogQuerySchema,
+  NEW_COURSE_DAYS,
+  type CatalogCard,
+  type CatalogCategory,
+  type CatalogFormat,
+  type CatalogPage,
+  type CatalogPath,
+  type CatalogQueryInput,
+} from "./catalog/public-catalog";
+export {
   codeLanguages,
   lessonContentSchema,
   type CodeLanguage,

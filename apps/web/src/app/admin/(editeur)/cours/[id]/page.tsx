@@ -22,6 +22,7 @@ import {
   deleteCourseAction,
   deleteLessonAction,
   publishCourseAction,
+  setComingSoonAction,
   renameChapterAction,
   reorderStructureAction,
   unpublishCourseAction,
@@ -46,6 +47,7 @@ import { CourseSettingsForm } from "@/features/course-admin/course-settings-form
 import { EditorHeader } from "@/features/course-admin/editor-header";
 import { EditorStatusProvider } from "@/features/course-admin/editor-status";
 import { panelClasses, panelLabelClasses } from "@/features/course-admin/editor-ui";
+import { ComingSoonForm } from "@/features/course-admin/coming-soon-form";
 import { LessonContentEditor } from "@/features/course-admin/lesson-content-editor";
 import { LessonPanel } from "@/features/course-admin/lesson-panel";
 import { PublicationChecklist } from "@/features/course-admin/publication-checklist";
@@ -278,6 +280,17 @@ export default async function AdminCoursePage({ params, searchParams }: PageProp
               </h2>
               <PublicationChecklist items={checklist} />
             </section>
+            {published ? null : (
+              <section aria-labelledby="annonce-titre" className={panelClasses}>
+                <h2 id="annonce-titre" className={panelLabelClasses}>
+                  {t.comingSoon.title}
+                </h2>
+                <ComingSoonForm
+                  comingSoon={course.comingSoon}
+                  action={setComingSoonAction.bind(null, course.id, !course.comingSoon)}
+                />
+              </section>
+            )}
             <section aria-labelledby="suppression-titre" className={panelClasses}>
               <h2 id="suppression-titre" className={panelLabelClasses}>
                 {t.deleteTitle.toUpperCase()}

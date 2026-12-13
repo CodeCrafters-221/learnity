@@ -8,8 +8,8 @@ const columns = [
   {
     title: fr.footer.learn.title,
     links: [
-      { href: routes.formations, label: fr.footer.learn.web },
-      { href: routes.formations, label: fr.footer.learn.mobile },
+      { href: routes.catalog, label: fr.footer.learn.web },
+      { href: routes.catalog, label: fr.footer.learn.mobile },
       { href: routes.renforcement, label: fr.footer.learn.renforcement },
     ],
   },

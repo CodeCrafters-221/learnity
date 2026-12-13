@@ -48,6 +48,7 @@ function storedCourse(
     prerequisites: [],
     lifetimePrice: null,
     status: "draft",
+    comingSoon: false,
     publishedAt: null,
     updatedAt: clock,
     tagIds: [],
@@ -124,8 +125,63 @@ function memoryRepo() {
   let next = 0;
   const sorted = () =>
     [...categories].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+  const visible = () =>
+    courses.filter(
+      (c) =>
+        c.kind === "training" && c.deletedAt === null && (c.status === "published" || c.comingSoon),
+    );
   const repo: CatalogRepository = {
     listCategories: async () => sorted(),
+    // Même logique que la requête SQL ; la recherche plein texte est couverte par l'e2e.
+    listCatalogCourses: async (filter) =>
+      visible()
+        .filter((c) => !(filter.preview || filter.publishedSince) || c.status === "published")
+        .filter(
+          (c) =>
+            !filter.categoryIds ||
+            (c.categoryId !== null && filter.categoryIds.includes(c.categoryId)),
+        )
+        .filter((c) => filter.levels.length === 0 || filter.levels.includes(c.level))
+        .filter(
+          (c) =>
+            filter.formats.length === 0 ||
+            c.format === "mixed" ||
+            filter.formats.some((format) => format === c.format),
+        )
+        .filter(
+          (c) =>
+            !filter.preview ||
+            c.chapters.some((chapter) => chapter.lessons.some((l) => l.previewRank !== null)),
+        )
+        .filter(
+          (c) =>
+            !filter.publishedSince ||
+            (c.publishedAt !== null && c.publishedAt >= filter.publishedSince),
+        )
+        .filter((c) => !filter.q || c.title.toLowerCase().includes(filter.q.toLowerCase()))
+        .map((c) => ({
+          slug: c.slug,
+          title: c.title,
+          categoryId: c.categoryId,
+          level: c.level,
+          format: c.format,
+          lessonCount: c.chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0),
+          freeLessonCount: c.chapters.reduce(
+            (sum, chapter) => sum + chapter.lessons.filter((l) => l.previewRank !== null).length,
+            0,
+          ),
+          coverTone: null,
+          coverGlyph: null,
+          comingSoon: c.status === "draft",
+        })),
+    listCatalogCategoryIds: async () => [
+      ...new Set(visible().flatMap((c) => (c.categoryId ? [c.categoryId] : []))),
+    ],
+    isCourseSlug: async (slug) => courses.some((c) => c.slug === slug),
+    setComingSoon: async (courseId, comingSoon) => {
+      const course = live(courseId);
+      if (course) course.comingSoon = comingSoon;
+    },
     findCategory: async (id) => categories.find((c) => c.id === id) ?? null,
     insertCategory: async (category) => {
       const id = `00000000-0000-4000-8000-1000000000${String(++next).padStart(2, "0")}`;
@@ -198,7 +254,12 @@ function memoryRepo() {
     },
     setCourseStatus: async (id, status, publishedAt) => {
       const course = live(id);
-      if (course) Object.assign(course, { status, publishedAt });
+      if (course)
+        Object.assign(
+          course,
+          { status, publishedAt },
+          status === "published" ? { comingSoon: false } : {},
+        );
     },
     softDeleteCourse: async (id, at) => {
       const course = live(id);
@@ -845,5 +906,121 @@ describe("ADM-04 course structure", () => {
     );
     await expect(service.deleteLesson(admin, "missing")).rejects.toThrow(NotFoundError);
     await expect(service.addChapter(student, "course-1")).rejects.toThrow(AccessDeniedError);
+  });
+});
+
+describe("catalog service — public catalog", () => {
+  const day = 24 * 60 * 60 * 1000;
+
+  /** React débutant publié (aperçu), Flutter annoncé « Bientôt », React avancé publié il y a 2 mois. */
+  function catalog() {
+    const memory = memoryRepo();
+    const first = memory.course("course-1");
+    if (first) {
+      Object.assign(first, readyFields, {
+        status: "published",
+        publishedAt: new Date(clock.getTime() - 3 * day),
+      });
+    }
+    memory.courses.push(
+      storedCourse({
+        id: "course-2",
+        title: "Flutter : ta première app",
+        slug: "flutter-premiere-app",
+        categoryId: ids.mobile,
+        comingSoon: true,
+      }),
+      storedCourse({
+        id: "course-3",
+        title: "React avancé",
+        slug: "react-avance",
+        level: "advanced",
+        format: "text",
+        status: "published",
+        publishedAt: new Date(clock.getTime() - 60 * day),
+      }),
+      storedCourse({ id: "course-4", title: "Brouillon caché", slug: "brouillon-cache" }),
+    );
+    return { memory, service: memory.service() };
+  }
+
+  const slugs = (page: { courses: { slug: string }[] } | null) =>
+    page?.courses.map((course) => course.slug).sort();
+
+  it("CAT-02 lists published courses and announced drafts, never plain drafts", async () => {
+    const { service } = catalog();
+    const page = await service.getCatalog({});
+    expect(slugs(page)).toEqual(["flutter-premiere-app", "react-avance", "react-debutant"]);
+    expect(page?.courses.find((c) => c.slug === "flutter-premiere-app")?.comingSoon).toBe(true);
+    const react = page?.courses.find((c) => c.slug === "react-debutant");
+    expect(react).toMatchObject({
+      domainName: "Développement web",
+      technologyName: "React",
+      tone: "declic",
+      glyph: "⚛",
+      lessonCount: 1,
+      freeLessonCount: 1,
+    });
+    expect(page?.domains.map((d) => d.slug)).toEqual(["developpement-web", "developpement-mobile"]);
+  });
+
+  it("CAT-02 filters by domain path, level, format, free preview and new courses", async () => {
+    const { service } = catalog();
+    expect(slugs(await service.getCatalog({ domainSlug: "developpement-mobile" }))).toEqual([
+      "flutter-premiere-app",
+    ]);
+    const web = await service.getCatalog({ domainSlug: "developpement-web" });
+    expect(web?.technologies).toEqual([{ name: "React", slug: "react" }]);
+    expect(slugs(await service.getCatalog({ levels: ["advanced", "inconnu"] }))).toEqual([
+      "react-avance",
+    ]);
+    expect(slugs(await service.getCatalog({ formats: ["text"] }))).toEqual(["react-avance"]);
+    expect(slugs(await service.getCatalog({ preview: true }))).toEqual(["react-debutant"]);
+    expect(slugs(await service.getCatalog({ recent: true }))).toEqual(["react-debutant"]);
+    expect(slugs(await service.getCatalog({ technologies: ["react"] }))).toEqual([
+      "react-avance",
+      "react-debutant",
+    ]);
+  });
+
+  it("CAT-05 resolves domain and technology paths, and rejects unknown ones", async () => {
+    const { service } = catalog();
+    const react = await service.getCatalog({
+      domainSlug: "developpement-web",
+      technologySlug: "react",
+    });
+    expect(react?.technology).toEqual({ name: "React", slug: "react" });
+    expect(await service.getCatalog({ domainSlug: "inconnu" })).toBeNull();
+    expect(
+      await service.getCatalog({ domainSlug: "developpement-mobile", technologySlug: "react" }),
+    ).toBeNull();
+    expect(await service.resolveCatalogSlug("react")).toMatchObject({
+      kind: "technology",
+      domain: { slug: "developpement-web" },
+    });
+    expect(await service.resolveCatalogSlug("react-debutant")).toEqual({ kind: "course" });
+    expect(await service.resolveCatalogSlug("rien")).toEqual({ kind: "none" });
+  });
+
+  it("CAT-03 searches by title, bounded in length", async () => {
+    const { service } = catalog();
+    expect(slugs(await service.getCatalog({ q: "  avancé " }))).toEqual(["react-avance"]);
+    const long = await service.getCatalog({ q: "x".repeat(500) });
+    expect(long?.query.q).toHaveLength(100);
+  });
+
+  it("CAT-02 announces a draft as coming soon, audited; publishing removes the announcement", async () => {
+    const { memory, service } = catalog();
+    await service.setComingSoon(admin, "course-4", true);
+    expect(slugs(await service.getCatalog({}))).toContain("brouillon-cache");
+    expect(memory.audits.at(-1)?.action).toBe("course.announced");
+    await expect(service.setComingSoon(admin, "course-1", true)).rejects.toThrow(ValidationError);
+    await expect(service.setComingSoon(student, "course-4", false)).rejects.toThrow(
+      AccessDeniedError,
+    );
+    const announced = memory.course("course-2");
+    if (announced) Object.assign(announced, readyFields);
+    await service.publishCourse(admin, "course-2");
+    expect(memory.course("course-2")?.comingSoon).toBe(false);
   });
 });

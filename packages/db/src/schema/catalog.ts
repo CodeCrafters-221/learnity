@@ -128,6 +128,8 @@ export const courses = pgTable(
       .default(sql`'{}'::text[]`),
     estimatedMinutes: integer().notNull().default(0),
     status: courseStatus().notNull().default("draft"),
+    // CAT-02 : brouillon annoncé dans le catalogue (carte « Bientôt disponible », non cliquable).
+    comingSoon: boolean().notNull().default(false),
     // Prix de l'achat à vie, en FCFA entiers (XOF). null = pas d'achat à vie proposé.
     lifetimePrice: integer(),
     // Couverture propre au cours ; à défaut, celle de sa catégorie.
@@ -143,6 +145,12 @@ export const courses = pgTable(
     index("courses_owner_id_idx").on(table.ownerId),
     index("courses_status_idx").on(table.status),
     index("courses_kind_idx").on(table.kind),
+    index("courses_published_at_idx").on(table.publishedAt),
+    // CAT-03 : recherche plein texte en français sur le titre et le résumé.
+    index("courses_search_idx").using(
+      "gin",
+      sql`to_tsvector('french', ${table.title} || ' ' || ${table.summary})`,
+    ),
     check(
       "courses_kind_target",
       sql`(${table.kind} = 'training' and ${table.academicUnitId} is null)

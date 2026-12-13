@@ -1,9 +1,8 @@
 // URLs de l'application, en français (AGENTS.md). Un seul endroit à modifier si une URL change.
 export const routes = {
   home: "/",
-  // CAT-05 : URL canonique du catalogue ; /formations y redirige (bloc catalogue public).
+  // CAT-05 : URL canonique du catalogue ; /formations y redirige (308, next.config.ts).
   catalog: "/cours",
-  formations: "/formations",
   renforcement: "/renforcement",
   mySemester: "/renforcement/mon-semestre",
   premium: "/premium",
@@ -38,6 +37,16 @@ export function adminCoursePath(
 ): string {
   const path = `${routes.adminCourses}/${courseId}`;
   return open ? `${path}?${new URLSearchParams(open).toString()}` : path;
+}
+
+/** CAT-05 : `/cours`, `/cours/[domaine]` ou `/cours/[domaine]/[technologie]`. */
+export function catalogPath(domain?: string, technology?: string): string {
+  return [routes.catalog, domain, domain ? technology : undefined].filter(Boolean).join("/");
+}
+
+/** CAT-04 : fiche d'un cours, `/cours/[slug]` (un slug est unique entre catégories et cours). */
+export function coursePath(slug: string): string {
+  return `${routes.catalog}/${slug}`;
 }
 
 /** Lien actif : la page elle-même ou une de ses sous-pages (/renforcement/… pour /renforcement). */

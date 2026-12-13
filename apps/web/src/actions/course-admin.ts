@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { fieldErrorsFrom, stateFromError, text } from "@/actions/form-helpers";
 import type { FormState } from "@/components/form/form-state";
+import { refreshCatalog } from "@/lib/catalog";
 import { adminCoursePath, routes } from "@/lib/routes";
 import { core } from "@/lib/server";
 import { requireAdmin } from "@/lib/session";
@@ -43,6 +44,7 @@ function revalidateCourses(courseId?: string) {
   revalidatePath(routes.adminCourses);
   revalidatePath(routes.adminCategories);
   if (courseId) revalidatePath(adminCoursePath(courseId));
+  refreshCatalog();
 }
 
 /** Erreur d'un formulaire enregistré automatiquement : le message général dit où regarder. */
@@ -146,6 +148,26 @@ export async function unpublishCourseAction(
   if (!id.success) return { status: "error", message: t.notFound };
   try {
     await core.catalog.unpublishCourse(user, id.data);
+  } catch (error) {
+    return stateFromError(error);
+  }
+  revalidateCourses(id.data);
+  return { status: "success" };
+}
+
+/** CAT-02 : annonce d'un brouillon dans le catalogue (« Bientôt disponible »), ou son retrait. */
+export async function setComingSoonAction(
+  courseId: string,
+  comingSoon: boolean,
+  _previous: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const user = await requireAdmin();
+  const id = idSchema.safeParse(courseId);
+  if (!id.success || typeof comingSoon !== "boolean")
+    return { status: "error", message: t.notFound };
+  try {
+    await core.catalog.setComingSoon(user, id.data, comingSoon);
   } catch (error) {
     return stateFromError(error);
   }

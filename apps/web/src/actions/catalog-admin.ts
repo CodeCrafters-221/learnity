@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { fieldErrorsFrom, stateFromError, text } from "@/actions/form-helpers";
 import type { FormState } from "@/components/form/form-state";
+import { refreshCatalog } from "@/lib/catalog";
 import { routes } from "@/lib/routes";
 import { core } from "@/lib/server";
 import { requireAdmin } from "@/lib/session";
@@ -52,6 +53,7 @@ export async function createCategoryAction(
     return stateFromError(error, values);
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
   return { status: "success", message: t.categories.created };
 }
 
@@ -75,6 +77,7 @@ export async function updateCategoryAction(
     return stateFromError(error, values);
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
   redirect(routes.adminCategories);
 }
 
@@ -93,6 +96,7 @@ export async function deleteCategoryAction(
     return stateFromError(error);
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
   redirect(routes.adminCategories);
 }
 
@@ -115,6 +119,7 @@ export async function reorderCategoriesAction(
     return { ok: false };
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
   return { ok: true };
 }
 
@@ -134,6 +139,7 @@ export async function createTagAction(
     return stateFromError(error, values);
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
   return { status: "success", message: t.tags.added };
 }
 
@@ -147,4 +153,5 @@ export async function deleteTagAction(formData: FormData): Promise<void> {
     if (!(error instanceof NotFoundError)) throw error;
   }
   revalidatePath(routes.adminCategories);
+  refreshCatalog();
 }

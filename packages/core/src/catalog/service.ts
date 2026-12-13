@@ -4,6 +4,13 @@ import type { AuditLog } from "../shared/audit.repository";
 import { NotFoundError, ValidationError } from "../shared/errors";
 import { slugify } from "../shared/slug";
 import { getPublicationChecklist, isPublishable } from "./policies";
+import {
+  catalogQuerySchema,
+  NEW_COURSE_DAYS,
+  type CatalogPage,
+  type CatalogPath,
+  type CatalogQueryInput,
+} from "./public-catalog";
 import type { CatalogRepository, CategoryRow } from "./repository";
 import { createStructureMethods } from "./structure";
 import {
@@ -384,6 +391,122 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
       });
     },
 
+    /**
+     * CAT-02 : un brouillon peut être annoncé dans le catalogue (carte « Bientôt disponible »,
+     * non cliquable). La publication retire l'annonce.
+     */
+    async setComingSoon(
+      actor: SessionUser | null,
+      courseId: string,
+      comingSoon: boolean,
+    ): Promise<void> {
+      assertAdmin(actor);
+      const course = await findCourseOrThrow(courseId);
+      if (course.status === "published") {
+        throw new ValidationError("Ce cours est déjà publié : il est visible dans le catalogue.");
+      }
+      if (course.comingSoon === comingSoon) return;
+      if (comingSoon && (!course.categoryId || course.title.trim().length === 0)) {
+        throw new ValidationError("Choisis d'abord une catégorie pour annoncer ce cours.");
+      }
+      await repo.setComingSoon(courseId, comingSoon);
+      await audit.record({
+        actorId: actor.id,
+        action: comingSoon ? "course.announced" : "course.unannounced",
+        targetType: "course",
+        targetId: courseId,
+        data: { title: course.title, slug: course.slug },
+      });
+    },
+
+    /** CAT-02, CAT-03 : catalogue public, filtré ; null si le chemin ne désigne aucune catégorie. */
+    async getCatalog(input: CatalogQueryInput): Promise<CatalogPage | null> {
+      const query = catalogQuerySchema.parse(input);
+      const [all, usedIds] = await Promise.all([
+        repo.listCategories(),
+        repo.listCatalogCategoryIds(),
+      ]);
+      const path = catalogPathOf(all, query.domainSlug, query.technologySlug);
+      if (path.kind === "none" && (query.domainSlug || query.technologySlug)) return null;
+      if (path.kind === "domain" && query.technologySlug) return null;
+
+      const byId = new Map(all.map((category) => [category.id, category]));
+      const domainRow = path.kind === "none" ? null : all.find((c) => c.slug === path.domain.slug);
+      const inDomain = all.filter(
+        (category) =>
+          category.parentId !== null && (!domainRow || category.parentId === domainRow.id),
+      );
+      const used = new Set(usedIds);
+      const offered = inDomain.filter((category) => used.has(category.id));
+
+      let categoryIds: string[] | null = null;
+      if (path.kind === "technology") {
+        const technology = all.find((c) => c.slug === path.technology.slug);
+        categoryIds = technology ? [technology.id] : [];
+      } else if (query.technologies.length > 0) {
+        categoryIds = inDomain.filter((c) => query.technologies.includes(c.slug)).map((c) => c.id);
+      } else if (domainRow) {
+        categoryIds = [domainRow.id, ...inDomain.map((c) => c.id)];
+      }
+
+      const rows = await repo.listCatalogCourses({
+        categoryIds,
+        levels: query.levels,
+        formats: query.formats,
+        preview: query.preview,
+        publishedSince: query.recent ? new Date(now().getTime() - NEW_COURSE_DAYS * DAY_MS) : null,
+        q: query.q,
+      });
+
+      return {
+        // Les domaines qui ont au moins un cours visible (eux ou une de leurs technologies), et
+        // celui qui est ouvert.
+        domains: all
+          .filter(
+            (c) =>
+              c.parentId === null &&
+              (c.id === domainRow?.id ||
+                used.has(c.id) ||
+                all.some((child) => child.parentId === c.id && used.has(child.id))),
+          )
+          .map(({ name, slug }) => ({ name, slug })),
+        domain: path.kind === "none" ? null : path.domain,
+        technology: path.kind === "technology" ? path.technology : null,
+        technologies: offered.map(({ name, slug }) => ({ name, slug })),
+        query,
+        courses: rows.map((row) => {
+          const category = row.categoryId ? byId.get(row.categoryId) : undefined;
+          const parent = category?.parentId ? byId.get(category.parentId) : undefined;
+          return {
+            slug: row.slug,
+            title: row.title,
+            domainName: parent?.name ?? category?.name ?? "",
+            technologyName: parent ? (category?.name ?? "") : "",
+            level: row.level,
+            format: row.format,
+            lessonCount: row.lessonCount,
+            freeLessonCount: row.freeLessonCount,
+            tone: row.coverTone ?? category?.tone ?? "ink",
+            glyph: row.coverGlyph ?? category?.glyph ?? "</>",
+            comingSoon: row.comingSoon,
+          };
+        }),
+      };
+    },
+
+    /**
+     * CAT-05 : ce que désigne `/cours/[slug]` (et `/cours/[slug]/[sous-slug]`). Un slug est unique
+     * entre catégories et cours.
+     */
+    async resolveCatalogSlug(
+      slug: string,
+      subSlug?: string,
+    ): Promise<CatalogPath | { kind: "course" }> {
+      const path = catalogPathOf(await repo.listCategories(), slug, subSlug);
+      if (path.kind !== "none" || subSlug) return path;
+      return (await repo.isCourseSlug(slug)) ? { kind: "course" } : path;
+    },
+
     /** ADM-03 : publication, seulement si toute la liste « Avant de publier » est cochée. */
     async publishCourse(actor: SessionUser | null, courseId: string): Promise<void> {
       assertAdmin(actor);
@@ -452,6 +575,35 @@ export function createCatalogService({ repo, audit, now = () => new Date() }: Ca
       return getPublicationChecklist(outline);
     },
   };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Domaine et technologie désignés par le chemin. Une technologie seule (`/cours/react`) est
+ * reconnue avec son domaine : la page redirige vers l'adresse complète.
+ */
+export function catalogPathOf(
+  all: readonly CategoryRow[],
+  slug?: string,
+  subSlug?: string,
+): CatalogPath {
+  if (!slug) return { kind: "none" };
+  const first = all.find((category) => category.slug === slug);
+  if (!first) return { kind: "none" };
+  const pick = ({ name, slug: value }: CategoryRow) => ({ name, slug: value });
+  if (first.parentId === null) {
+    if (!subSlug) return { kind: "domain", domain: pick(first) };
+    const technology = all.find((c) => c.slug === subSlug && c.parentId === first.id);
+    return technology
+      ? { kind: "technology", domain: pick(first), technology: pick(technology) }
+      : { kind: "none" };
+  }
+  if (subSlug) return { kind: "none" };
+  const parent = all.find((category) => category.id === first.parentId);
+  return parent
+    ? { kind: "technology", domain: pick(parent), technology: pick(first) }
+    : { kind: "none" };
 }
 
 export function buildCategoryTree(
